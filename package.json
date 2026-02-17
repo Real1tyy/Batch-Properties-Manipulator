@@ -1,0 +1,22 @@
+{
+	"name": "batch-properties-manipulator",
+	"private": true,
+	"main": "main.js",
+	"scripts": {
+		"dev": "node esbuild.config.mjs",
+		"build": "tsc -noEmit -skipLibCheck && node esbuild.config.mjs production",
+		"typecheck": "tsc -noEmit -skipLibCheck",
+		"clean": "rm -f main.js"
+	},
+	"devDependencies": {
+		"@types/node": "^24.10.9",
+		"builtin-modules": "^5.0.0",
+		"esbuild": "^0.27.2",
+		"obsidian": "1.11.4",
+		"tslib": "2.8.1",
+		"typescript": "5.7.3"
+	},
+	"dependencies": {
+		"@real1ty-obsidian-plugins": "workspace:*"
+	}
+}

@@ -1,0 +1,268 @@
+/* Batch Properties Manipulator Plugin Styles */
+
+.bpm-hidden {
+	display: none;
+}
+
+/* Modal layout */
+.bpm-modal {
+	display: flex;
+	flex-direction: column;
+	gap: 8px;
+}
+
+/* Collapsible sections */
+.bpm-section {
+	border: 1px solid var(--background-modifier-border);
+	border-radius: 6px;
+	overflow: hidden;
+	margin-bottom: 8px;
+}
+
+.bpm-section-header {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	padding: 8px 12px;
+	background: var(--background-secondary);
+	cursor: pointer;
+	user-select: none;
+	font-weight: 600;
+}
+
+.bpm-section-header:hover {
+	background: var(--background-modifier-hover);
+}
+
+.bpm-toggle-icon {
+	font-size: 10px;
+	color: var(--text-muted);
+}
+
+.bpm-section-body {
+	padding: 12px;
+	display: flex;
+	flex-direction: column;
+	gap: 8px;
+}
+
+/* Rows */
+.bpm-row {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+}
+
+.bpm-row input[type="text"] {
+	flex: 1;
+	padding: 4px 8px;
+	border: 1px solid var(--background-modifier-border);
+	border-radius: 4px;
+	background: var(--background-primary);
+	color: var(--text-normal);
+}
+
+.bpm-separator {
+	color: var(--text-muted);
+	font-weight: bold;
+}
+
+/* Buttons */
+.bpm-btn {
+	padding: 4px 10px;
+	border-radius: 4px;
+	border: 1px solid var(--background-modifier-border);
+	background: var(--background-secondary);
+	color: var(--text-normal);
+	cursor: pointer;
+}
+
+.bpm-btn:hover {
+	background: var(--background-modifier-hover);
+}
+
+.bpm-btn-cta {
+	background: var(--interactive-accent);
+	color: var(--text-on-accent);
+	border-color: var(--interactive-accent);
+}
+
+.bpm-btn-cta:hover {
+	background: var(--interactive-accent-hover);
+}
+
+.bpm-btn-warning {
+	color: var(--text-error);
+	border-color: var(--text-error);
+}
+
+.bpm-btn-add {
+	align-self: flex-start;
+	font-size: 12px;
+}
+
+.bpm-btn-icon {
+	padding: 2px 6px;
+	border-radius: 4px;
+	border: none;
+	background: transparent;
+	color: var(--text-muted);
+	cursor: pointer;
+	font-size: 14px;
+}
+
+.bpm-btn-icon:hover {
+	color: var(--text-error);
+	background: var(--background-modifier-error);
+}
+
+/* Transform editor */
+.bpm-transform-editor {
+	width: 100%;
+	font-family: var(--font-monospace);
+	font-size: 13px;
+	padding: 8px;
+	border: 1px solid var(--background-modifier-border);
+	border-radius: 4px;
+	background: var(--background-primary);
+	color: var(--text-normal);
+	resize: vertical;
+}
+
+.bpm-hint {
+	font-size: 12px;
+	color: var(--text-muted);
+	margin: 0;
+}
+
+/* Scope section */
+.bpm-select {
+	padding: 4px 8px;
+	border-radius: 4px;
+	border: 1px solid var(--background-modifier-border);
+	background: var(--background-primary);
+	color: var(--text-normal);
+}
+
+/* Actions bar */
+.bpm-actions {
+	display: flex;
+	gap: 8px;
+	justify-content: flex-end;
+	padding-top: 8px;
+}
+
+/* Summary */
+.bpm-summary {
+	color: var(--text-muted);
+	font-size: 13px;
+	margin: 4px 0 12px;
+}
+
+/* Diff modal */
+.bpm-diff-list {
+	display: flex;
+	flex-direction: column;
+	gap: 8px;
+	max-height: 60vh;
+	overflow-y: auto;
+}
+
+.bpm-diff-section {
+	border: 1px solid var(--background-modifier-border);
+	border-radius: 6px;
+	overflow: hidden;
+}
+
+.bpm-diff-header {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	padding: 6px 10px;
+	background: var(--background-secondary);
+	cursor: pointer;
+	user-select: none;
+}
+
+.bpm-diff-header:hover {
+	background: var(--background-modifier-hover);
+}
+
+.bpm-file-path {
+	font-family: var(--font-monospace);
+	font-size: 12px;
+}
+
+.bpm-diff-body {
+	padding: 8px 12px;
+	display: flex;
+	flex-direction: column;
+	gap: 4px;
+}
+
+.bpm-change {
+	font-family: var(--font-monospace);
+	font-size: 12px;
+	padding: 2px 4px;
+	border-radius: 3px;
+}
+
+.bpm-change-added {
+	color: var(--color-green);
+	background: rgba(var(--color-green-rgb), 0.1);
+}
+
+.bpm-change-deleted {
+	color: var(--color-red);
+	background: rgba(var(--color-red-rgb), 0.1);
+}
+
+.bpm-change-modified {
+	color: var(--color-yellow);
+	background: rgba(var(--color-yellow-rgb), 0.1);
+}
+
+/* History modal */
+.bpm-history-list {
+	display: flex;
+	flex-direction: column;
+	gap: 8px;
+	max-height: 70vh;
+	overflow-y: auto;
+}
+
+.bpm-history-row {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	padding: 10px 12px;
+	border: 1px solid var(--background-modifier-border);
+	border-radius: 6px;
+	background: var(--background-secondary);
+}
+
+.bpm-history-info {
+	display: flex;
+	flex-direction: column;
+	gap: 2px;
+}
+
+.bpm-history-timestamp {
+	font-size: 13px;
+	font-weight: 600;
+}
+
+.bpm-history-scope {
+	font-size: 12px;
+	color: var(--text-muted);
+}
+
+.bpm-history-stats {
+	font-size: 12px;
+	color: var(--text-muted);
+}
+
+.bpm-history-actions {
+	display: flex;
+	gap: 6px;
+}

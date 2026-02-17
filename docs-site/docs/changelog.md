@@ -1,0 +1,23 @@
+---
+sidebar_position: 5
+---
+
+# Changelog
+
+All notable changes to Batch Properties Manipulator will be documented here.
+
+---
+
+## 0.1.0 - 2026-02-17
+
+### Added
+
+- **Folder context menu**: Right-click any folder in the file explorer to open the "Bulk Edit Properties" modal.
+- **Delete operation**: Remove one or more frontmatter properties by name from all files in scope.
+- **Set / Add operation**: Add or overwrite frontmatter key-value pairs across all files in scope. Values are automatically parsed into their correct types (number, boolean, array, object, string).
+- **JavaScript transform**: Write a custom function body that receives the full frontmatter object and returns the modified version. Supports arbitrary JS logic.
+- **Scope selector**: Choose between the right-clicked folder (with or without subfolders) or the entire vault.
+- **Preview diff**: Run operations in dry-run mode and view a per-file before/after diff before committing.
+- **Undo / Redo**: Every batch is wrapped in a MacroCommand and pushed to a session-scoped undo stack. Reverse or re-apply via command palette.
+- **History modal**: View all past batch runs for the session, inspect their diffs, and undo them.
+- **Settings tab**: Access history and clear the session history from the plugin settings page.
