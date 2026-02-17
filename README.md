@@ -67,11 +67,11 @@ return properties;
 
 ## Commands
 
-| Command | Description |
-|---------|-------------|
-| `Batch Properties Manipulator: Undo last batch operation` | Reverses the most recent batch |
+| Command                                                   | Description                      |
+| --------------------------------------------------------- | -------------------------------- |
+| `Batch Properties Manipulator: Undo last batch operation` | Reverses the most recent batch   |
 | `Batch Properties Manipulator: Redo last batch operation` | Re-applies the last undone batch |
-| `Batch Properties Manipulator: Open operation history` | Opens the history modal |
+| `Batch Properties Manipulator: Open operation history`    | Opens the history modal          |
 
 ---
 

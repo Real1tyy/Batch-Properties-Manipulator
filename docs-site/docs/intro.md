@@ -26,15 +26,19 @@ Batch Properties Manipulator is an Obsidian plugin that lets you modify frontmat
 ## Core Features
 
 ### 🗑️ Delete Properties
+
 Remove one or more frontmatter keys from every matched file in scope. Useful for cleaning up deprecated or unwanted properties.
 
 ### ✏️ Set / Add Properties
+
 Add new properties or overwrite existing ones with a fixed value across all files in scope.
 
 ### ⚡ JavaScript Transforms
+
 Write a custom function body that receives each file's complete frontmatter object and returns the modified version. Full JavaScript — no restrictions.
 
 **Example:**
+
 ```js
 if (properties.status === "draft") {
   properties.status = "published";
@@ -44,18 +48,23 @@ return properties;
 ```
 
 ### 🔭 Scope Control
+
 Choose exactly which files to operate on:
+
 - **This folder** — files directly in the right-clicked folder
 - **This folder + subfolders** — recursively includes all nested folders
 - **Entire vault** — every markdown file in your vault
 
 ### 👁️ Preview Diff
+
 Before applying, click **Preview** to see a full per-file diff of every property that will be added, modified, or deleted.
 
 ### ↩️ Undo / Redo
+
 Every batch operation is fully undoable. Use the command palette or the history modal to reverse or re-apply operations.
 
 ### 📜 History Modal
+
 Review a log of all past batch runs in the current session, re-view their diffs, and undo any of them individually.
 
 ---

@@ -5,22 +5,29 @@ import type { HistoryStore } from "../core/history-store";
 import { BatchOperationModal } from "./modals/batch-operation-modal";
 
 export function registerFolderContextMenu(
-	plugin: Plugin,
-	app: App,
-	commandManager: CommandManager,
-	historyStore: HistoryStore
+  plugin: Plugin,
+  app: App,
+  commandManager: CommandManager,
+  historyStore: HistoryStore,
 ): void {
-	plugin.registerEvent(
-		app.workspace.on("file-menu", (menu, file) => {
-			if (file instanceof TFolder) {
-				const folderPath = file.path;
-				menu.addItem((item) =>
-					item
-						.setTitle("Bulk Edit Properties")
-						.setIcon("pencil")
-						.onClick(() => new BatchOperationModal(app, folderPath, commandManager, historyStore).open())
-				);
-			}
-		})
-	);
+  plugin.registerEvent(
+    app.workspace.on("file-menu", (menu, file) => {
+      if (file instanceof TFolder) {
+        const folderPath = file.path;
+        menu.addItem((item) =>
+          item
+            .setTitle("Bulk Edit Properties")
+            .setIcon("pencil")
+            .onClick(() =>
+              new BatchOperationModal(
+                app,
+                folderPath,
+                commandManager,
+                historyStore,
+              ).open(),
+            ),
+        );
+      }
+    }),
+  );
 }

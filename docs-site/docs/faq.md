@@ -25,6 +25,7 @@ The plugin only modifies files that match the scope you select. Use **Preview** 
 ### What value types can I set with "Set / Add Properties"?
 
 The plugin automatically parses typed values:
+
 - Numbers: `42`, `3.14`
 - Booleans: `true`, `false`
 - Arrays/objects: `["a","b"]`, `{"key":"val"}`
