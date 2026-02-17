@@ -1,10 +1,13 @@
 import { Modal, Notice } from "obsidian";
 import type { App } from "obsidian";
 import { parseFrontmatterValue } from "@real1ty-obsidian-plugins";
-import type { Operation, OperationScope } from "../../types";
+import type { Operation, OperationScope, FileFilter } from "../../types";
+import { EMPTY_FILTER } from "../../types";
 import type { CommandManager } from "../../core/commands/command-manager";
 import type { HistoryStore } from "../../core/history-store";
 import { executeOperations } from "../../core/executor";
+import { analyzeProperties } from "../../core/property-analyzer";
+import type { AnalysisResult } from "../../core/property-analyzer";
 import { DiffModal } from "./diff-modal";
 
 export class BatchOperationModal extends Modal {
@@ -12,13 +15,18 @@ export class BatchOperationModal extends Modal {
   private commandManager: CommandManager;
   private historyStore: HistoryStore;
 
+  private operationScope: OperationScope = "folder";
+  private includeSubfolders = true;
+  private filter: FileFilter = { ...EMPTY_FILTER };
+
   private deleteKeys: string[] = [""];
   private setPairs: Array<{ key: string; value: string }> = [
     { key: "", value: "" },
   ];
   private transformCode = "";
-  private operationScope: OperationScope = "folder";
-  private includeSubfolders = true;
+
+  private analysisResult: AnalysisResult | null = null;
+  private analysisPanelEl: HTMLElement | null = null;
 
   constructor(
     app: App,
@@ -43,10 +51,13 @@ export class BatchOperationModal extends Modal {
 
     contentEl.createEl("h2", { text: "Batch Edit Properties" });
 
+    this.renderScopeSection(contentEl);
+    this.renderFilterSection(contentEl);
+    this.analysisPanelEl = contentEl.createDiv({ cls: "bpm-analysis-panel" });
+    this.renderAnalysisPanel();
     this.renderDeleteSection(contentEl);
     this.renderSetSection(contentEl);
     this.renderTransformSection(contentEl);
-    this.renderScopeSection(contentEl);
     this.renderActions(contentEl);
   }
 
@@ -54,13 +65,18 @@ export class BatchOperationModal extends Modal {
     container: HTMLElement,
     label: string,
     renderBody: (body: HTMLElement) => void,
+    startCollapsed = false,
   ): HTMLElement {
     const section = container.createDiv({ cls: "bpm-section" });
     const header = section.createDiv({ cls: "bpm-section-header" });
-    const toggle = header.createSpan({ cls: "bpm-toggle-icon", text: "▼" });
+    const toggle = header.createSpan({
+      cls: "bpm-toggle-icon",
+      text: startCollapsed ? "▶" : "▼",
+    });
     header.createSpan({ text: label });
 
     const body = section.createDiv({ cls: "bpm-section-body" });
+    if (startCollapsed) body.addClass("bpm-hidden");
     renderBody(body);
 
     header.addEventListener("click", () => {
@@ -70,123 +86,6 @@ export class BatchOperationModal extends Modal {
     });
 
     return section;
-  }
-
-  private renderDeleteSection(container: HTMLElement): void {
-    this.renderCollapsibleSection(container, "Delete Properties", (body) => {
-      const listEl = body.createDiv({ cls: "bpm-key-list" });
-
-      const render = () => {
-        listEl.empty();
-        this.deleteKeys.forEach((key, index) => {
-          const row = listEl.createDiv({ cls: "bpm-row" });
-          const input = row.createEl("input", {
-            type: "text",
-            placeholder: "property name",
-          });
-          input.value = key;
-          input.addEventListener("input", () => {
-            this.deleteKeys[index] = input.value;
-          });
-
-          const removeBtn = row.createEl("button", {
-            text: "✕",
-            cls: "bpm-btn-icon",
-          });
-          removeBtn.addEventListener("click", () => {
-            this.deleteKeys.splice(index, 1);
-            render();
-          });
-        });
-      };
-
-      render();
-
-      const addBtn = body.createEl("button", {
-        text: "+ Add property",
-        cls: "bpm-btn bpm-btn-add",
-      });
-      addBtn.addEventListener("click", () => {
-        this.deleteKeys.push("");
-        render();
-      });
-    });
-  }
-
-  private renderSetSection(container: HTMLElement): void {
-    this.renderCollapsibleSection(container, "Set / Add Properties", (body) => {
-      const listEl = body.createDiv({ cls: "bpm-key-list" });
-
-      const render = () => {
-        listEl.empty();
-        this.setPairs.forEach((pair, index) => {
-          const row = listEl.createDiv({ cls: "bpm-row" });
-
-          const keyInput = row.createEl("input", {
-            type: "text",
-            placeholder: "key",
-          });
-          keyInput.value = pair.key;
-          keyInput.addEventListener("input", () => {
-            this.setPairs[index].key = keyInput.value;
-          });
-
-          row.createSpan({ text: "=", cls: "bpm-separator" });
-
-          const valInput = row.createEl("input", {
-            type: "text",
-            placeholder: "value",
-          });
-          valInput.value = pair.value;
-          valInput.addEventListener("input", () => {
-            this.setPairs[index].value = valInput.value;
-          });
-
-          const removeBtn = row.createEl("button", {
-            text: "✕",
-            cls: "bpm-btn-icon",
-          });
-          removeBtn.addEventListener("click", () => {
-            this.setPairs.splice(index, 1);
-            render();
-          });
-        });
-      };
-
-      render();
-
-      const addBtn = body.createEl("button", {
-        text: "+ Add pair",
-        cls: "bpm-btn bpm-btn-add",
-      });
-      addBtn.addEventListener("click", () => {
-        this.setPairs.push({ key: "", value: "" });
-        render();
-      });
-    });
-  }
-
-  private renderTransformSection(container: HTMLElement): void {
-    this.renderCollapsibleSection(
-      container,
-      "Transform (JavaScript)",
-      (body) => {
-        body.createEl("p", {
-          cls: "bpm-hint",
-          text: 'Write a JS function body. Receives `properties` (object), must return the modified object. Example: if (properties.status === "draft") { properties.status = "published"; } return properties;',
-        });
-
-        const textarea = body.createEl("textarea", {
-          cls: "bpm-transform-editor",
-        });
-        textarea.placeholder = "return properties;";
-        textarea.value = this.transformCode;
-        textarea.rows = 8;
-        textarea.addEventListener("input", () => {
-          this.transformCode = textarea.value;
-        });
-      },
-    );
   }
 
   private renderScopeSection(container: HTMLElement): void {
@@ -214,7 +113,6 @@ export class BatchOperationModal extends Modal {
       subfolderRow.createEl("label", { text: "Include subfolders" });
       const checkbox = subfolderRow.createEl("input", { type: "checkbox" });
       checkbox.checked = this.includeSubfolders;
-
       subfolderRow.style.display =
         this.operationScope === "folder" ? "" : "none";
 
@@ -222,12 +120,289 @@ export class BatchOperationModal extends Modal {
         this.operationScope = select.value as OperationScope;
         subfolderRow.style.display =
           this.operationScope === "folder" ? "" : "none";
+        this.clearAnalysis();
       });
 
       checkbox.addEventListener("change", () => {
         this.includeSubfolders = checkbox.checked;
+        this.clearAnalysis();
       });
     });
+  }
+
+  private renderFilterSection(container: HTMLElement): void {
+    this.renderCollapsibleSection(container, "Filter", (body) => {
+      body.createEl("p", {
+        cls: "bpm-hint",
+        text: "Narrow which files are targeted. All filters are ANDed together. Leave blank to match all files in scope.",
+      });
+
+      // Path regex
+      const regexRow = body.createDiv({ cls: "bpm-filter-row" });
+      regexRow.createEl("label", {
+        text: "Path regex",
+        cls: "bpm-filter-label",
+      });
+      const regexInput = regexRow.createEl("input", {
+        type: "text",
+        placeholder: "e.g. projects/.*\\.md",
+        cls: "bpm-filter-input",
+      });
+      regexInput.value = this.filter.pathRegex;
+      regexInput.addEventListener("input", () => {
+        this.filter.pathRegex = regexInput.value;
+        this.clearAnalysis();
+      });
+
+      // Filename JS
+      body.createEl("label", {
+        text: "Filename filter (JS)",
+        cls: "bpm-filter-label",
+      });
+      body.createEl("p", {
+        cls: "bpm-hint",
+        text: "Function body: receives (fileName, filePath) → return true to include.",
+      });
+      const filenameTextarea = body.createEl("textarea", {
+        cls: "bpm-transform-editor",
+      });
+      filenameTextarea.placeholder = "return fileName.startsWith('2024-');";
+      filenameTextarea.value = this.filter.filenameJs;
+      filenameTextarea.rows = 3;
+      filenameTextarea.addEventListener("input", () => {
+        this.filter.filenameJs = filenameTextarea.value;
+        this.clearAnalysis();
+      });
+
+      // Frontmatter JS
+      body.createEl("label", {
+        text: "Frontmatter filter (JS)",
+        cls: "bpm-filter-label",
+      });
+      body.createEl("p", {
+        cls: "bpm-hint",
+        text: "Function body: receives (properties) → return true to include.",
+      });
+      const fmTextarea = body.createEl("textarea", {
+        cls: "bpm-transform-editor",
+      });
+      fmTextarea.placeholder = "return properties.status === 'draft';";
+      fmTextarea.value = this.filter.frontmatterJs;
+      fmTextarea.rows = 3;
+      fmTextarea.addEventListener("input", () => {
+        this.filter.frontmatterJs = fmTextarea.value;
+        this.clearAnalysis();
+      });
+
+      const analyzeBtn = body.createEl("button", {
+        text: "Analyze",
+        cls: "bpm-btn bpm-btn-analyze",
+      });
+      analyzeBtn.addEventListener("click", () => this.runAnalysis());
+    });
+  }
+
+  private runAnalysis(): void {
+    this.analysisResult = analyzeProperties(this.app, {
+      scope: this.operationScope,
+      scopePath: this.folderPath,
+      includeSubfolders: this.includeSubfolders,
+      filter: this.filter,
+    });
+    this.renderAnalysisPanel();
+  }
+
+  private clearAnalysis(): void {
+    this.analysisResult = null;
+    this.renderAnalysisPanel();
+  }
+
+  private renderAnalysisPanel(): void {
+    if (!this.analysisPanelEl) return;
+    this.analysisPanelEl.empty();
+
+    if (!this.analysisResult) return;
+
+    const result = this.analysisResult;
+
+    const header = this.analysisPanelEl.createDiv({
+      cls: "bpm-analysis-header",
+    });
+    header.createSpan({
+      text: `${result.matchedFileCount} / ${result.scopeFileCount} files matched`,
+      cls: "bpm-analysis-count",
+    });
+
+    if (result.properties.length === 0) {
+      this.analysisPanelEl.createEl("p", {
+        text: "No frontmatter properties found in matched files.",
+        cls: "bpm-hint",
+      });
+      return;
+    }
+
+    const table = this.analysisPanelEl.createEl("table", {
+      cls: "bpm-prop-table",
+    });
+    const thead = table.createEl("thead");
+    const headerRow = thead.createEl("tr");
+    headerRow.createEl("th", { text: "Property" });
+    headerRow.createEl("th", { text: "Files" });
+    headerRow.createEl("th", { text: "Value" });
+
+    const tbody = table.createEl("tbody");
+
+    for (const stat of result.properties) {
+      const row = tbody.createEl("tr");
+      row.createEl("td", { text: stat.key, cls: "bpm-prop-key" });
+      row.createEl("td", {
+        text: `${stat.fileCount} / ${result.matchedFileCount}`,
+        cls: "bpm-prop-count",
+      });
+
+      const valueCell = row.createEl("td", { cls: "bpm-prop-value" });
+      if (stat.hasSharedValue) {
+        const display =
+          stat.sharedValue === null || stat.sharedValue === undefined
+            ? "(null)"
+            : typeof stat.sharedValue === "object"
+              ? JSON.stringify(stat.sharedValue)
+              : String(stat.sharedValue);
+        valueCell.setText(display);
+        valueCell.addClass("bpm-prop-shared");
+      } else {
+        valueCell.setText("(varies)");
+        valueCell.addClass("bpm-prop-varies");
+      }
+    }
+  }
+
+  private renderDeleteSection(container: HTMLElement): void {
+    this.renderCollapsibleSection(
+      container,
+      "Delete Properties",
+      (body) => {
+        const listEl = body.createDiv({ cls: "bpm-key-list" });
+
+        const render = () => {
+          listEl.empty();
+          this.deleteKeys.forEach((key, index) => {
+            const row = listEl.createDiv({ cls: "bpm-row" });
+            const input = row.createEl("input", {
+              type: "text",
+              placeholder: "property name",
+            });
+            input.value = key;
+            input.addEventListener("input", () => {
+              this.deleteKeys[index] = input.value;
+            });
+
+            const removeBtn = row.createEl("button", {
+              text: "✕",
+              cls: "bpm-btn-icon",
+            });
+            removeBtn.addEventListener("click", () => {
+              this.deleteKeys.splice(index, 1);
+              render();
+            });
+          });
+        };
+
+        render();
+
+        const addBtn = body.createEl("button", {
+          text: "+ Add property",
+          cls: "bpm-btn bpm-btn-add",
+        });
+        addBtn.addEventListener("click", () => {
+          this.deleteKeys.push("");
+          render();
+        });
+      },
+      true,
+    );
+  }
+
+  private renderSetSection(container: HTMLElement): void {
+    this.renderCollapsibleSection(
+      container,
+      "Set / Add Properties",
+      (body) => {
+        const listEl = body.createDiv({ cls: "bpm-key-list" });
+
+        const render = () => {
+          listEl.empty();
+          this.setPairs.forEach((pair, index) => {
+            const row = listEl.createDiv({ cls: "bpm-row" });
+
+            const keyInput = row.createEl("input", {
+              type: "text",
+              placeholder: "key",
+            });
+            keyInput.value = pair.key;
+            keyInput.addEventListener("input", () => {
+              this.setPairs[index].key = keyInput.value;
+            });
+
+            row.createSpan({ text: "=", cls: "bpm-separator" });
+
+            const valInput = row.createEl("input", {
+              type: "text",
+              placeholder: "value",
+            });
+            valInput.value = pair.value;
+            valInput.addEventListener("input", () => {
+              this.setPairs[index].value = valInput.value;
+            });
+
+            const removeBtn = row.createEl("button", {
+              text: "✕",
+              cls: "bpm-btn-icon",
+            });
+            removeBtn.addEventListener("click", () => {
+              this.setPairs.splice(index, 1);
+              render();
+            });
+          });
+        };
+
+        render();
+
+        const addBtn = body.createEl("button", {
+          text: "+ Add pair",
+          cls: "bpm-btn bpm-btn-add",
+        });
+        addBtn.addEventListener("click", () => {
+          this.setPairs.push({ key: "", value: "" });
+          render();
+        });
+      },
+      true,
+    );
+  }
+
+  private renderTransformSection(container: HTMLElement): void {
+    this.renderCollapsibleSection(
+      container,
+      "Transform (JavaScript)",
+      (body) => {
+        body.createEl("p", {
+          cls: "bpm-hint",
+          text: "Function body: receives `properties` (object), must return the modified object.",
+        });
+
+        const textarea = body.createEl("textarea", {
+          cls: "bpm-transform-editor",
+        });
+        textarea.placeholder = "return properties;";
+        textarea.value = this.transformCode;
+        textarea.rows = 8;
+        textarea.addEventListener("input", () => {
+          this.transformCode = textarea.value;
+        });
+      },
+      true,
+    );
   }
 
   private renderActions(container: HTMLElement): void {
@@ -244,6 +419,15 @@ export class BatchOperationModal extends Modal {
       cls: "bpm-btn bpm-btn-cta",
     });
     applyBtn.addEventListener("click", () => void this.runApply());
+  }
+
+  private buildCollectOptions() {
+    return {
+      scope: this.operationScope,
+      scopePath: this.folderPath,
+      includeSubfolders: this.includeSubfolders,
+      filter: this.filter,
+    };
   }
 
   private buildOperations(): Operation[] {
@@ -284,9 +468,7 @@ export class BatchOperationModal extends Modal {
 
     try {
       const result = await executeOperations(this.app, {
-        scope: this.operationScope,
-        scopePath: this.folderPath,
-        includeSubfolders: this.includeSubfolders,
+        ...this.buildCollectOptions(),
         operations,
       });
 
@@ -313,9 +495,7 @@ export class BatchOperationModal extends Modal {
 
     try {
       const result = await executeOperations(this.app, {
-        scope: this.operationScope,
-        scopePath: this.folderPath,
-        includeSubfolders: this.includeSubfolders,
+        ...this.buildCollectOptions(),
         operations,
       });
 

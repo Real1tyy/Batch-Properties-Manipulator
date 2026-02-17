@@ -1,0 +1,71 @@
+import type { App } from "obsidian";
+import { getUserFrontmatter } from "@real1ty-obsidian-plugins";
+import type { CollectOptions } from "./executor";
+import { collectAndFilterFiles } from "./executor";
+
+export interface PropertyStat {
+  key: string;
+  fileCount: number;
+  hasSharedValue: boolean;
+  sharedValue: unknown;
+}
+
+export interface AnalysisResult {
+  scopeFileCount: number;
+  matchedFileCount: number;
+  properties: PropertyStat[];
+}
+
+export function analyzeProperties(
+  app: App,
+  options: CollectOptions,
+): AnalysisResult {
+  const scopeFiles = collectAndFilterFiles(app, {
+    ...options,
+    filter: undefined,
+  });
+  const matchedFiles = collectAndFilterFiles(app, options);
+
+  const keyCounts = new Map<string, number>();
+  const keyValues = new Map<string, unknown[]>();
+
+  for (const file of matchedFiles) {
+    const frontmatter = getUserFrontmatter(app, file);
+
+    for (const [key, value] of Object.entries(frontmatter)) {
+      keyCounts.set(key, (keyCounts.get(key) ?? 0) + 1);
+
+      const values = keyValues.get(key);
+      if (values) {
+        values.push(value);
+      } else {
+        keyValues.set(key, [value]);
+      }
+    }
+  }
+
+  const properties: PropertyStat[] = [];
+
+  for (const [key, count] of keyCounts.entries()) {
+    const values = keyValues.get(key)!;
+    const firstSerialized = JSON.stringify(values[0]);
+    const hasSharedValue = values.every(
+      (v) => JSON.stringify(v) === firstSerialized,
+    );
+
+    properties.push({
+      key,
+      fileCount: count,
+      hasSharedValue,
+      sharedValue: hasSharedValue ? values[0] : undefined,
+    });
+  }
+
+  properties.sort((a, b) => b.fileCount - a.fileCount);
+
+  return {
+    scopeFileCount: scopeFiles.length,
+    matchedFileCount: matchedFiles.length,
+    properties,
+  };
+}

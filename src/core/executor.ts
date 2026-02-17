@@ -4,15 +4,19 @@ import {
   compareFrontmatter,
 } from "@real1ty-obsidian-plugins";
 import type { Frontmatter } from "@real1ty-obsidian-plugins";
-import type { Operation, FileDiff, OperationScope } from "../types";
+import type { Operation, FileDiff, OperationScope, FileFilter } from "../types";
 import { MacroCommand } from "./commands/command";
 import { EditFrontmatterCommand } from "./commands/edit-frontmatter-command";
 import { evaluateTransform } from "./transform-evaluator";
 
-export interface ExecuteOptions {
+export interface CollectOptions {
   scope: OperationScope;
   scopePath: string;
   includeSubfolders: boolean;
+  filter?: FileFilter;
+}
+
+export interface ExecuteOptions extends CollectOptions {
   operations: Operation[];
 }
 
@@ -23,24 +27,69 @@ export interface ExecuteResult {
   errors: Array<{ filePath: string; error: string }>;
 }
 
-function collectFiles(app: App, options: ExecuteOptions): TFile[] {
-  const allFiles = app.vault.getMarkdownFiles();
-
-  if (options.scope === "vault") {
-    return allFiles;
-  }
+function matchesScope(file: TFile, options: CollectOptions): boolean {
+  if (options.scope === "vault") return true;
 
   const folderPath = options.scopePath;
 
-  return allFiles.filter((file) => {
-    if (options.includeSubfolders) {
-      return (
-        file.path.startsWith(folderPath + "/") ||
-        file.path.startsWith(folderPath + "\\")
-      );
+  if (options.includeSubfolders) {
+    return (
+      file.path.startsWith(folderPath + "/") ||
+      file.path.startsWith(folderPath + "\\")
+    );
+  }
+
+  const dir = file.path.substring(0, file.path.lastIndexOf("/"));
+  return dir === folderPath;
+}
+
+function matchesFilter(
+  file: TFile,
+  frontmatter: Frontmatter,
+  filter: FileFilter,
+): boolean {
+  if (filter.pathRegex.trim()) {
+    try {
+      const regex = new RegExp(filter.pathRegex);
+      if (!regex.test(file.path)) return false;
+    } catch {
+      return false;
     }
-    const dir = file.path.substring(0, file.path.lastIndexOf("/"));
-    return dir === folderPath;
+  }
+
+  if (filter.filenameJs.trim()) {
+    try {
+      const fn = new Function("fileName", "filePath", filter.filenameJs);
+      if (!fn(file.basename, file.path)) return false;
+    } catch {
+      return false;
+    }
+  }
+
+  if (filter.frontmatterJs.trim()) {
+    try {
+      const fn = new Function("properties", filter.frontmatterJs);
+      if (!fn(structuredClone(frontmatter) as Frontmatter)) return false;
+    } catch {
+      return false;
+    }
+  }
+
+  return true;
+}
+
+export function collectAndFilterFiles(
+  app: App,
+  options: CollectOptions,
+): TFile[] {
+  const allFiles = app.vault.getMarkdownFiles();
+  const inScope = allFiles.filter((file) => matchesScope(file, options));
+
+  if (!options.filter) return inScope;
+
+  return inScope.filter((file) => {
+    const frontmatter = getUserFrontmatter(app, file);
+    return matchesFilter(file, frontmatter, options.filter!);
   });
 }
 
@@ -73,7 +122,7 @@ export async function executeOperations(
   app: App,
   options: ExecuteOptions,
 ): Promise<ExecuteResult> {
-  const files = collectFiles(app, options);
+  const files = collectAndFilterFiles(app, options);
   const macro = new MacroCommand();
   const diffs: FileDiff[] = [];
   const errors: Array<{ filePath: string; error: string }> = [];
