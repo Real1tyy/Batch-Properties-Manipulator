@@ -1,0 +1,62 @@
+# Node.js
+node_modules/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+.npm
+
+# Build outputs
+main.js
+*.js.map
+*.d.ts.map
+dist/
+
+# TypeScript
+*.tsbuildinfo
+
+# Environment variables
+.env
+.env.local
+.env.*.local
+
+# IDE
+.vscode/
+.idea/
+*.code-workspace
+
+# macOS
+.DS_Store
+._*
+
+# Linux
+*~
+.directory
+
+# Windows
+Thumbs.db
+Desktop.ini
+
+# Obsidian specific
+data.json
+.hotreload
+
+# Logs
+*.log
+
+# Coverage
+coverage/
+.nyc_output/
+
+# Cache
+.cache
+.eslintcache
+
+# Temporary
+tmp/
+temp/
+*.tmp
+*.temp
+
+# Editor swap files
+*.swp
+*.swo
