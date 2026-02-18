@@ -101,11 +101,36 @@ function applyOperations(
 
   for (const op of operations) {
     if (op.type === "delete") {
-      const updated = { ...current };
-      delete updated[op.key];
-      current = updated;
+      if (op.deleteMode === "values" && op.valuesToRemove.length > 0) {
+        const existing = current[op.key];
+        if (Array.isArray(existing)) {
+          const removeSet = new Set(op.valuesToRemove);
+          const filtered = existing.filter((v) => !removeSet.has(String(v)));
+          if (filtered.length === 0) {
+            const updated = { ...current };
+            delete updated[op.key];
+            current = updated;
+          } else {
+            current = { ...current, [op.key]: filtered };
+          }
+        }
+      } else {
+        const updated = { ...current };
+        delete updated[op.key];
+        current = updated;
+      }
     } else if (op.type === "set") {
-      current = { ...current, [op.key]: op.value };
+      if (op.valueType === "list" && op.listMode === "append") {
+        const existing = current[op.key];
+        const newValues = Array.isArray(op.value) ? op.value : [op.value];
+        if (Array.isArray(existing)) {
+          current = { ...current, [op.key]: [...existing, ...newValues] };
+        } else {
+          current = { ...current, [op.key]: newValues };
+        }
+      } else {
+        current = { ...current, [op.key]: op.value };
+      }
     } else if (op.type === "transform") {
       const transformResult = evaluateTransform(op.code, current);
       if (!transformResult.success) {

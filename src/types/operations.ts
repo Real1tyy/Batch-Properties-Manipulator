@@ -1,15 +1,30 @@
 import type { FrontmatterDiff } from "@real1ty-obsidian-plugins";
 import type { MacroCommand } from "../core/commands/command";
 
+export type ValueType =
+  | "string"
+  | "number"
+  | "boolean"
+  | "list"
+  | "date"
+  | "datetime"
+  | "object";
+export type ListMode = "replace" | "append";
+export type DeleteMode = "property" | "values";
+
 export interface DeleteOp {
   type: "delete";
   key: string;
+  deleteMode: DeleteMode;
+  valuesToRemove: string[];
 }
 
 export interface SetOp {
   type: "set";
   key: string;
   value: unknown;
+  valueType: ValueType;
+  listMode: ListMode;
 }
 
 export interface TransformOp {

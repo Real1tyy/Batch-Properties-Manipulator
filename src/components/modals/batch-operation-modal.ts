@@ -1,7 +1,13 @@
 import { Modal, Notice } from "obsidian";
 import type { App } from "obsidian";
-import { parseFrontmatterValue } from "@real1ty-obsidian-plugins";
-import type { Operation, OperationScope, FileFilter } from "../../types";
+import type {
+  Operation,
+  OperationScope,
+  FileFilter,
+  ValueType,
+  ListMode,
+  DeleteMode,
+} from "../../types";
 import { EMPTY_FILTER } from "../../types";
 import type { CommandManager } from "../../core/commands/command-manager";
 import type { HistoryStore } from "../../core/history-store";
@@ -9,6 +15,50 @@ import { executeOperations } from "../../core/executor";
 import { analyzeProperties } from "../../core/property-analyzer";
 import type { AnalysisResult } from "../../core/property-analyzer";
 import { DiffModal } from "./diff-modal";
+
+interface SetPairState {
+  key: string;
+  valueType: ValueType;
+  stringValue: string;
+  numberValue: string;
+  booleanValue: boolean;
+  listValues: string[];
+  listMode: ListMode;
+  objectValue: string;
+}
+
+interface DeleteKeyState {
+  key: string;
+  deleteMode: DeleteMode;
+  valuesToRemove: string[];
+}
+
+const VALUE_TYPES: Array<{ value: ValueType; label: string }> = [
+  { value: "string", label: "String" },
+  { value: "number", label: "Number" },
+  { value: "boolean", label: "Boolean" },
+  { value: "list", label: "List" },
+  { value: "date", label: "Date" },
+  { value: "datetime", label: "Datetime" },
+  { value: "object", label: "Object (JSON)" },
+];
+
+function createDefaultSetPair(): SetPairState {
+  return {
+    key: "",
+    valueType: "string",
+    stringValue: "",
+    numberValue: "",
+    booleanValue: false,
+    listValues: [""],
+    listMode: "replace",
+    objectValue: "",
+  };
+}
+
+function createDefaultDeleteKey(): DeleteKeyState {
+  return { key: "", deleteMode: "property", valuesToRemove: [""] };
+}
 
 export class BatchOperationModal extends Modal {
   private folderPath: string;
@@ -19,10 +69,8 @@ export class BatchOperationModal extends Modal {
   private includeSubfolders = true;
   private filter: FileFilter = { ...EMPTY_FILTER };
 
-  private deleteKeys: string[] = [""];
-  private setPairs: Array<{ key: string; value: string }> = [
-    { key: "", value: "" },
-  ];
+  private deleteKeys: DeleteKeyState[] = [createDefaultDeleteKey()];
+  private setPairs: SetPairState[] = [createDefaultSetPair()];
   private transformCode = "";
 
   private analysisResult: AnalysisResult | null = null;
@@ -286,24 +334,89 @@ export class BatchOperationModal extends Modal {
 
         const render = () => {
           listEl.empty();
-          this.deleteKeys.forEach((key, index) => {
-            const row = listEl.createDiv({ cls: "bpm-row" });
-            const input = row.createEl("input", {
+          this.deleteKeys.forEach((entry, index) => {
+            const row = listEl.createDiv({ cls: "bpm-delete-row" });
+
+            const topRow = row.createDiv({ cls: "bpm-row" });
+            const input = topRow.createEl("input", {
               type: "text",
               placeholder: "property name",
             });
-            input.value = key;
+            input.value = entry.key;
             input.addEventListener("input", () => {
-              this.deleteKeys[index] = input.value;
+              this.deleteKeys[index].key = input.value;
             });
 
-            const removeBtn = row.createEl("button", {
+            const modeSelect = topRow.createEl("select", {
+              cls: "bpm-delete-mode",
+            });
+            modeSelect.createEl("option", {
+              text: "Delete property",
+              value: "property",
+            });
+            modeSelect.createEl("option", {
+              text: "Remove values from list",
+              value: "values",
+            });
+            modeSelect.value = entry.deleteMode;
+
+            const removeBtn = topRow.createEl("button", {
               text: "✕",
               cls: "bpm-btn-icon",
             });
             removeBtn.addEventListener("click", () => {
               this.deleteKeys.splice(index, 1);
               render();
+            });
+
+            const valuesContainer = row.createDiv({ cls: "bpm-list-editor" });
+            if (entry.deleteMode === "property")
+              valuesContainer.addClass("bpm-hidden");
+
+            const renderValues = () => {
+              valuesContainer.empty();
+              entry.valuesToRemove.forEach((val, vi) => {
+                const valRow = valuesContainer.createDiv({
+                  cls: "bpm-list-item",
+                });
+                const valInput = valRow.createEl("input", {
+                  type: "text",
+                  placeholder: "value to remove",
+                });
+                valInput.value = val;
+                valInput.addEventListener("input", () => {
+                  entry.valuesToRemove[vi] = valInput.value;
+                });
+                const valRemoveBtn = valRow.createEl("button", {
+                  text: "✕",
+                  cls: "bpm-btn-icon",
+                });
+                valRemoveBtn.addEventListener("click", () => {
+                  entry.valuesToRemove.splice(vi, 1);
+                  if (entry.valuesToRemove.length === 0)
+                    entry.valuesToRemove.push("");
+                  renderValues();
+                });
+              });
+              const addValBtn = valuesContainer.createEl("button", {
+                text: "+ Add value",
+                cls: "bpm-btn bpm-btn-add",
+              });
+              addValBtn.addEventListener("click", () => {
+                entry.valuesToRemove.push("");
+                renderValues();
+              });
+            };
+
+            renderValues();
+
+            modeSelect.addEventListener("change", () => {
+              this.deleteKeys[index].deleteMode =
+                modeSelect.value as DeleteMode;
+              valuesContainer.toggleClass(
+                "bpm-hidden",
+                modeSelect.value === "property",
+              );
             });
           });
         };
@@ -315,7 +428,7 @@ export class BatchOperationModal extends Modal {
           cls: "bpm-btn bpm-btn-add",
         });
         addBtn.addEventListener("click", () => {
-          this.deleteKeys.push("");
+          this.deleteKeys.push(createDefaultDeleteKey());
           render();
         });
       },
@@ -333,9 +446,10 @@ export class BatchOperationModal extends Modal {
         const render = () => {
           listEl.empty();
           this.setPairs.forEach((pair, index) => {
-            const row = listEl.createDiv({ cls: "bpm-row" });
+            const wrapper = listEl.createDiv({ cls: "bpm-set-row" });
 
-            const keyInput = row.createEl("input", {
+            const topRow = wrapper.createDiv({ cls: "bpm-row" });
+            const keyInput = topRow.createEl("input", {
               type: "text",
               placeholder: "key",
             });
@@ -344,24 +458,38 @@ export class BatchOperationModal extends Modal {
               this.setPairs[index].key = keyInput.value;
             });
 
-            row.createSpan({ text: "=", cls: "bpm-separator" });
-
-            const valInput = row.createEl("input", {
-              type: "text",
-              placeholder: "value",
+            const typeSelect = topRow.createEl("select", {
+              cls: "bpm-type-select",
             });
-            valInput.value = pair.value;
-            valInput.addEventListener("input", () => {
-              this.setPairs[index].value = valInput.value;
-            });
+            for (const vt of VALUE_TYPES) {
+              typeSelect.createEl("option", {
+                text: vt.label,
+                value: vt.value,
+              });
+            }
+            typeSelect.value = pair.valueType;
 
-            const removeBtn = row.createEl("button", {
+            const removeBtn = topRow.createEl("button", {
               text: "✕",
               cls: "bpm-btn-icon",
             });
             removeBtn.addEventListener("click", () => {
               this.setPairs.splice(index, 1);
               render();
+            });
+
+            const valueCell = wrapper.createDiv({ cls: "bpm-value-cell" });
+
+            const renderValueInput = () => {
+              valueCell.empty();
+              this.renderValueWidget(valueCell, pair, index);
+            };
+
+            renderValueInput();
+
+            typeSelect.addEventListener("change", () => {
+              this.setPairs[index].valueType = typeSelect.value as ValueType;
+              renderValueInput();
             });
           });
         };
@@ -373,12 +501,136 @@ export class BatchOperationModal extends Modal {
           cls: "bpm-btn bpm-btn-add",
         });
         addBtn.addEventListener("click", () => {
-          this.setPairs.push({ key: "", value: "" });
+          this.setPairs.push(createDefaultSetPair());
           render();
         });
       },
       true,
     );
+  }
+
+  private renderValueWidget(
+    container: HTMLElement,
+    pair: SetPairState,
+    index: number,
+  ): void {
+    switch (pair.valueType) {
+      case "string": {
+        const input = container.createEl("input", {
+          type: "text",
+          placeholder: "value",
+        });
+        input.value = pair.stringValue;
+        input.addEventListener("input", () => {
+          this.setPairs[index].stringValue = input.value;
+        });
+        break;
+      }
+      case "number": {
+        const input = container.createEl("input", {
+          type: "number",
+          placeholder: "0",
+        });
+        input.value = pair.numberValue;
+        input.addEventListener("input", () => {
+          this.setPairs[index].numberValue = input.value;
+        });
+        break;
+      }
+      case "boolean": {
+        const wrapper = container.createDiv({ cls: "bpm-checkbox-wrapper" });
+        const checkbox = wrapper.createEl("input", { type: "checkbox" });
+        checkbox.checked = pair.booleanValue;
+        wrapper.createEl("label", {
+          text: pair.booleanValue ? "true" : "false",
+        });
+        checkbox.addEventListener("change", () => {
+          this.setPairs[index].booleanValue = checkbox.checked;
+          wrapper
+            .querySelector("label")!
+            .setText(checkbox.checked ? "true" : "false");
+        });
+        break;
+      }
+      case "list": {
+        const modeRow = container.createDiv({ cls: "bpm-row bpm-list-mode" });
+        modeRow.createEl("label", { text: "Mode:" });
+        const modeSelect = modeRow.createEl("select", { cls: "bpm-select" });
+        modeSelect.createEl("option", { text: "Replace", value: "replace" });
+        modeSelect.createEl("option", { text: "Append", value: "append" });
+        modeSelect.value = pair.listMode;
+        modeSelect.addEventListener("change", () => {
+          this.setPairs[index].listMode = modeSelect.value as ListMode;
+        });
+
+        const listEditor = container.createDiv({ cls: "bpm-list-editor" });
+
+        const renderList = () => {
+          listEditor.empty();
+          pair.listValues.forEach((val, vi) => {
+            const itemRow = listEditor.createDiv({ cls: "bpm-list-item" });
+            const itemInput = itemRow.createEl("input", {
+              type: "text",
+              placeholder: "list item",
+            });
+            itemInput.value = val;
+            itemInput.addEventListener("input", () => {
+              this.setPairs[index].listValues[vi] = itemInput.value;
+            });
+            const removeItemBtn = itemRow.createEl("button", {
+              text: "✕",
+              cls: "bpm-btn-icon",
+            });
+            removeItemBtn.addEventListener("click", () => {
+              this.setPairs[index].listValues.splice(vi, 1);
+              if (this.setPairs[index].listValues.length === 0) {
+                this.setPairs[index].listValues.push("");
+              }
+              renderList();
+            });
+          });
+          const addItemBtn = listEditor.createEl("button", {
+            text: "+ Add item",
+            cls: "bpm-btn bpm-btn-add",
+          });
+          addItemBtn.addEventListener("click", () => {
+            this.setPairs[index].listValues.push("");
+            renderList();
+          });
+        };
+
+        renderList();
+        break;
+      }
+      case "date": {
+        const input = container.createEl("input", { type: "date" });
+        input.value = pair.stringValue;
+        input.addEventListener("input", () => {
+          this.setPairs[index].stringValue = input.value;
+        });
+        break;
+      }
+      case "datetime": {
+        const input = container.createEl("input", { type: "datetime-local" });
+        input.value = pair.stringValue;
+        input.addEventListener("input", () => {
+          this.setPairs[index].stringValue = input.value;
+        });
+        break;
+      }
+      case "object": {
+        const textarea = container.createEl("textarea", {
+          cls: "bpm-object-editor",
+          placeholder: '{ "key": "value" }',
+        });
+        textarea.value = pair.objectValue;
+        textarea.rows = 4;
+        textarea.addEventListener("input", () => {
+          this.setPairs[index].objectValue = textarea.value;
+        });
+        break;
+      }
+    }
   }
 
   private renderTransformSection(container: HTMLElement): void {
@@ -433,22 +685,55 @@ export class BatchOperationModal extends Modal {
   private buildOperations(): Operation[] {
     const ops: Operation[] = [];
 
-    for (const key of this.deleteKeys) {
-      const trimmed = key.trim();
+    for (const entry of this.deleteKeys) {
+      const trimmed = entry.key.trim();
       if (trimmed) {
-        ops.push({ type: "delete", key: trimmed });
+        ops.push({
+          type: "delete",
+          key: trimmed,
+          deleteMode: entry.deleteMode,
+          valuesToRemove: entry.valuesToRemove.filter((v) => v.trim() !== ""),
+        });
       }
     }
 
     for (const pair of this.setPairs) {
       const trimmedKey = pair.key.trim();
-      if (trimmedKey) {
-        ops.push({
-          type: "set",
-          key: trimmedKey,
-          value: parseFrontmatterValue(pair.value),
-        });
+      if (!trimmedKey) continue;
+
+      let value: unknown;
+      switch (pair.valueType) {
+        case "string":
+        case "date":
+        case "datetime":
+          value = pair.stringValue;
+          break;
+        case "number":
+          value = pair.numberValue === "" ? 0 : Number(pair.numberValue);
+          break;
+        case "boolean":
+          value = pair.booleanValue;
+          break;
+        case "list":
+          value = pair.listValues.filter((v) => v.trim() !== "");
+          break;
+        case "object":
+          try {
+            value = JSON.parse(pair.objectValue);
+          } catch {
+            new Notice(`Invalid JSON for property "${trimmedKey}". Skipping.`);
+            continue;
+          }
+          break;
       }
+
+      ops.push({
+        type: "set",
+        key: trimmedKey,
+        value,
+        valueType: pair.valueType,
+        listMode: pair.listMode,
+      });
     }
 
     if (this.transformCode.trim()) {
