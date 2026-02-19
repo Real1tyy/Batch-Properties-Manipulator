@@ -18,6 +18,8 @@ import type { AnalysisResult } from "../../core/property-analyzer";
 import { buildDeleteCommands } from "../../core/file-deleter";
 import { executeCommandsConcurrently } from "../../core/concurrent-executor";
 import { MacroCommand } from "../../core/commands/command";
+import { MinimizedBatchModalManager } from "../../core/minimized-modal-manager";
+import type { MinimizedBatchModalState } from "../../core/minimized-modal-manager";
 import { PLUGIN_ID } from "../../constants";
 import { DiffModal } from "./diff-modal";
 import { ProgressModal } from "./progress-modal";
@@ -90,6 +92,9 @@ export class BatchOperationModal extends Modal {
   private matchedFiles: TFile[] = [];
   private deleteConfirmActive = false;
 
+  private pendingRestoreState: MinimizedBatchModalState | null = null;
+  private isClosingForReal = false;
+
   constructor(
     app: App,
     folderPath: string,
@@ -104,8 +109,127 @@ export class BatchOperationModal extends Modal {
     this.settingsStore = settingsStore;
   }
 
+  setRestoreState(state: MinimizedBatchModalState): void {
+    this.pendingRestoreState = state;
+  }
+
   onOpen(): void {
+    if (this.pendingRestoreState) {
+      this.restoreFromState(this.pendingRestoreState);
+      this.pendingRestoreState = null;
+    }
     this.render();
+  }
+
+  onClose(): void {
+    if (!this.isClosingForReal) {
+      this.minimize();
+      return;
+    }
+    this.contentEl.empty();
+  }
+
+  /**
+   * Close the modal for real without minimizing.
+   * Used after successful apply/delete operations.
+   */
+  forceClose(): void {
+    this.isClosingForReal = true;
+    this.close();
+  }
+
+  private renderHeader(container: HTMLElement): void {
+    const header = container.createDiv({ cls: "bpm-modal-header" });
+    header.createEl("h2", { text: "Batch Operations" });
+
+    const controls = header.createDiv({ cls: "bpm-modal-header-controls" });
+
+    const clearBtn = controls.createEl("button", {
+      text: "Clear",
+      cls: "bpm-btn",
+      attr: { title: "Clear all input fields" },
+    });
+    clearBtn.addEventListener("click", () => {
+      this.clearAllFields();
+      this.render();
+    });
+
+    const minimizeBtn = controls.createEl("button", {
+      text: "−",
+      cls: "bpm-btn bpm-btn-minimize",
+      attr: { title: "Minimize modal" },
+    });
+    minimizeBtn.addEventListener("click", () => {
+      this.minimize();
+    });
+  }
+
+  private clearAllFields(): void {
+    this.folderPath = "";
+    this.includeSubfolders = true;
+    this.filter = { ...EMPTY_FILTER };
+    this.deleteKeys = [createDefaultDeleteKey()];
+    this.setPairs = [createDefaultSetPair()];
+    this.transformCode = "";
+    this.analysisResult = null;
+    this.matchedFiles = [];
+    this.deleteConfirmActive = false;
+  }
+
+  private minimize(): void {
+    const state = this.extractState();
+    MinimizedBatchModalManager.saveState(state);
+    this.isClosingForReal = true;
+    new Notice("Modal minimized — restore via command palette");
+    this.close();
+  }
+
+  private extractState(): MinimizedBatchModalState {
+    return {
+      mode: this.mode,
+      folderPath: this.folderPath,
+      includeSubfolders: this.includeSubfolders,
+      filter: { ...this.filter },
+      deleteKeys: this.deleteKeys.map((dk) => ({
+        key: dk.key,
+        deleteMode: dk.deleteMode,
+        valuesToRemove: [...dk.valuesToRemove],
+      })),
+      setPairs: this.setPairs.map((sp) => ({
+        key: sp.key,
+        valueType: sp.valueType,
+        stringValue: sp.stringValue,
+        numberValue: sp.numberValue,
+        booleanValue: sp.booleanValue,
+        listValues: [...sp.listValues],
+        listMode: sp.listMode,
+        objectValue: sp.objectValue,
+      })),
+      transformCode: this.transformCode,
+    };
+  }
+
+  private restoreFromState(state: MinimizedBatchModalState): void {
+    this.mode = state.mode;
+    this.folderPath = state.folderPath;
+    this.includeSubfolders = state.includeSubfolders;
+    this.filter = { ...state.filter };
+    this.deleteKeys = state.deleteKeys.map((dk) => ({
+      key: dk.key,
+      deleteMode: dk.deleteMode as DeleteMode,
+      valuesToRemove: [...dk.valuesToRemove],
+    }));
+    this.setPairs = state.setPairs.map((sp) => ({
+      key: sp.key,
+      valueType: sp.valueType as ValueType,
+      stringValue: sp.stringValue,
+      numberValue: sp.numberValue,
+      booleanValue: sp.booleanValue,
+      listValues: [...sp.listValues],
+      listMode: sp.listMode as ListMode,
+      objectValue: sp.objectValue,
+    }));
+    this.transformCode = state.transformCode;
   }
 
   private render(): void {
@@ -113,7 +237,7 @@ export class BatchOperationModal extends Modal {
     contentEl.empty();
     contentEl.addClass("bpm-modal");
 
-    contentEl.createEl("h2", { text: "Batch Operations" });
+    this.renderHeader(contentEl);
 
     this.renderTabBar(contentEl);
     this.renderScopeSection(contentEl);
@@ -1003,7 +1127,7 @@ export class BatchOperationModal extends Modal {
         commands.length,
         "Applying changes",
       );
-      this.close();
+      this.forceClose();
       progressModal.open();
 
       const { executed, errors: execErrors } =
@@ -1068,7 +1192,7 @@ export class BatchOperationModal extends Modal {
       commands.length,
       "Deleting files",
     );
-    this.close();
+    this.forceClose();
     progressModal.open();
 
     const { executed, errors } = await executeCommandsConcurrently(
@@ -1110,9 +1234,5 @@ export class BatchOperationModal extends Modal {
     new Notice(
       `Deleted ${executed.length} file(s).${errors.length > 0 ? ` ${errors.length} file(s) had errors.` : ""}`,
     );
-  }
-
-  onClose(): void {
-    this.contentEl.empty();
   }
 }

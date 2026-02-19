@@ -11,6 +11,29 @@
 	gap: 8px;
 }
 
+/* Modal header */
+.bpm-modal-header {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+}
+
+.bpm-modal-header h2 {
+	margin: 0;
+}
+
+.bpm-modal-header-controls {
+	display: flex;
+	gap: 4px;
+}
+
+.bpm-btn-minimize {
+	font-size: 18px;
+	font-weight: bold;
+	line-height: 1;
+	padding: 2px 8px;
+}
+
 /* Tab bar */
 .bpm-tab-bar {
 	display: flex;

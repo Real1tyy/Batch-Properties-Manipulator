@@ -3,6 +3,7 @@ import type { Subscription } from "rxjs";
 import { CommandManager } from "./core/commands/command-manager";
 import { HistoryStore } from "./core/history-store";
 import { SettingsStore } from "./core/settings-store";
+import { MinimizedBatchModalManager } from "./core/minimized-modal-manager";
 import { PLUGIN_ID } from "./constants";
 import { registerFolderContextMenu } from "./components/folder-context-menu";
 import { BatchPropertiesManipulatorSettingsTab } from "./settings/settings-tab";
@@ -117,11 +118,30 @@ export default class BatchPropertiesManipulatorPlugin extends Plugin {
       callback: () => {
         new BatchOperationModal(
           this.app,
-          "/",
+          "",
           this.commandManager,
           this.historyStore,
           this.settingsStore,
         ).open();
+      },
+    });
+
+    this.addCommand({
+      id: "restore-minimized-modal",
+      name: "Restore minimized batch operations modal",
+      checkCallback: (checking: boolean) => {
+        if (MinimizedBatchModalManager.hasMinimizedModal()) {
+          if (!checking) {
+            MinimizedBatchModalManager.restoreModal(
+              this.app,
+              this.commandManager,
+              this.historyStore,
+              this.settingsStore,
+            );
+          }
+          return true;
+        }
+        return false;
       },
     });
   }
