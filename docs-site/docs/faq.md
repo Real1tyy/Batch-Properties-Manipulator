@@ -1,5 +1,5 @@
 ---
-sidebar_position: 3
+sidebar_position: 9
 ---
 
 # FAQ
@@ -16,7 +16,7 @@ Yes. Batch Properties Manipulator is completely free and open source under the A
 
 ### Will it modify files I don't want it to?
 
-The plugin only modifies files that match the scope you select. Use **Preview** before applying to see exactly which files and properties will change. Nothing is committed until you click **Apply**.
+The plugin only modifies files that match the [scope](./features/scope-and-filters#scope) you select. Use [Preview](./features/preview-and-diff) before applying to see exactly which files and properties will change. Nothing is committed until you click **Apply**.
 
 ---
 
@@ -24,12 +24,7 @@ The plugin only modifies files that match the scope you select. Use **Preview** 
 
 ### What value types can I set with "Set / Add Properties"?
 
-The plugin automatically parses typed values:
-
-- Numbers: `42`, `3.14`
-- Booleans: `true`, `false`
-- Arrays/objects: `["a","b"]`, `{"key":"val"}`
-- Everything else is treated as a string
+Seven types are supported: String, Number, Boolean, List (with Replace or Append modes), Date, Datetime, and Object (JSON). See [Edit Properties](./features/edit-properties#set--add-properties) for details.
 
 ### Can the transform function access external APIs?
 
@@ -41,7 +36,11 @@ If the transform throws, that file is skipped and an error is recorded. The rest
 
 ### Can I combine Delete, Set, and Transform operations?
 
-Yes. All three operation types run in order: Delete → Set → Transform. You can mix any combination in a single batch.
+Yes. All three operation types run in order: Delete → Set → Transform. You can mix any combination in a single batch. See [Edit Properties](./features/edit-properties#operation-order).
+
+### What does the content filter do?
+
+The [content filter](./features/scope-and-filters#content-filter) matches against the raw text content of each file. It supports `includes()`, `startsWith()`, `endsWith()`, `matches(/regex/)`, and the `content` variable. It is slower than filename and frontmatter filters because it reads each file.
 
 ---
 
@@ -49,15 +48,19 @@ Yes. All three operation types run in order: Delete → Set → Transform. You c
 
 ### How far back can I undo?
 
-Up to 20 batch operations per session. History is in-memory and does not persist across Obsidian restarts.
+Up to the configured history limit (default: 20) per session. Adjustable in [settings](./configuration#history). History is in-memory and does not persist across Obsidian restarts.
 
 ### Can I undo only part of a batch?
 
-No. Each batch is a single undoable unit. Undo reverses all changes from that batch at once.
+No. Each batch is a single undoable unit. Undo reverses all changes from that batch at once. See [Undo & Redo](./features/undo-redo).
 
 ### What happens if I delete a file after a batch, then try to undo?
 
 Files that no longer exist are skipped during undo. A warning is logged to the console.
+
+### Can I undo file deletions?
+
+Yes. Deleted files' contents are stored in memory. Undo recreates them at their original paths. See [Delete Files](./features/delete-files#undo).
 
 ---
 
@@ -69,4 +72,8 @@ Make sure the plugin is enabled in Settings → Community Plugins. The item only
 
 ### Preview shows no changes
 
-All operations may have been no-ops for all files in scope (e.g., deleting a key that doesn't exist, or setting a value that's already set). Check your operations and scope.
+All operations may have been no-ops for all files in scope (e.g., deleting a key that doesn't exist, or setting a value that's already set). Check your operations and [scope](./features/scope-and-filters).
+
+### The delete button is disabled
+
+You must click **Analyze** before the Delete Files tab allows deletion. See [Delete Files](./features/delete-files#workflow).

@@ -85,7 +85,9 @@ const config: Config = {
           items: [
             { label: "Introduction", to: "/" },
             { label: "Installation", to: "/installation" },
-            { label: "FAQ", to: "/faq" },
+            { label: "Quick Start", to: "/quickstart" },
+            { label: "Features", to: "/features/overview" },
+            { label: "Configuration", to: "/configuration" },
           ],
         },
         {

@@ -1,5 +1,5 @@
 ---
-sidebar_position: 5
+sidebar_position: 100
 ---
 
 # Changelog
@@ -8,19 +8,40 @@ All notable changes to Batch Properties Manipulator will be documented here.
 
 ---
 
+## 0.3.0 - 2026-02-19
+
+- **Content filter**: Filter files by their text content using JavaScript expressions — `includes()`, `startsWith()`, `endsWith()`, `matches(/regex/)`, and the raw `content` variable are available directly. [Learn more →](./features/scope-and-filters#content-filter)
+
+- **Minimized modal**: Closing the modal (Escape or X) now minimizes it instead of discarding your inputs. All state is preserved and can be restored from the command palette via "Restore minimized batch operations modal". [Learn more →](./features/minimized-modal)
+
+## 0.2.0 - 2026-02-19
+
+- **Remove values from list**: A new delete mode that removes specific values from list properties without deleting the key. If the list becomes empty, the key is deleted. [Learn more →](./features/edit-properties#delete-properties)
+
+- **Typed value inputs for Set/Add**: Set/Add properties now supports explicit value types — String, Number, Boolean, List (with Replace/Append modes), Date, Datetime, and Object (JSON). [Learn more →](./features/edit-properties#set--add-properties)
+
 ## 0.1.0 - 2026-02-19
 
-### Added
+- **Delete Files mode**: A new tab in the batch operations modal lets you delete matched files in bulk. Use scope and filter settings to select files, preview the list, and confirm deletion. Fully undoable — deleted files can be restored via the Undo command or the History modal. [Learn more →](./features/delete-files)
 
-- **Delete Files mode**: A new tab in the batch operations modal lets you delete matched files in bulk. Use scope and filter settings to select files, preview the list, and confirm deletion. Fully undoable — deleted files can be restored via the Undo command or the History modal.
-- **Simplified filter expressions**: Filters now use expression syntax — no `return` keyword needed. Frontmatter filter: property names are available directly as variables (e.g. `status === 'draft'`). Filename filter: use `includes()`, `startsWith()`, `endsWith()`, and `matches(/regex/)` directly (e.g. `startsWith('2024-') && includes('draft')`).
+- **Simplified filter expressions**: Filters now use expression syntax — no `return` keyword needed. Frontmatter filter: property names are available directly as variables (e.g. `status === 'draft'`). Filename filter: use `includes()`, `startsWith()`, `endsWith()`, and `matches(/regex/)` directly. [Learn more →](./features/scope-and-filters#filters)
 
-- **Folder context menu**: Right-click any folder in the file explorer to open the "Bulk Edit Properties" modal.
-- **Delete operation**: Remove one or more frontmatter properties by name from all files in scope.
-- **Set / Add operation**: Add or overwrite frontmatter key-value pairs across all files in scope. Values are automatically parsed into their correct types (number, boolean, array, object, string).
-- **JavaScript transform**: Write a custom function body that receives the full frontmatter object and returns the modified version. Supports arbitrary JS logic.
-- **Scope selector**: Choose between the right-clicked folder (with or without subfolders) or the entire vault.
-- **Preview diff**: Run operations in dry-run mode and view a per-file before/after diff before committing.
-- **Undo / Redo**: Every batch is wrapped in a MacroCommand and pushed to a session-scoped undo stack. Reverse or re-apply via command palette.
-- **History modal**: View all past batch runs for the session, inspect their diffs, and undo them.
-- **Settings tab**: Access history and clear the session history from the plugin settings page.
+- **Folder context menu**: Right-click any folder in the file explorer to open the "Bulk Edit Properties" modal pre-scoped to that folder. [Learn more →](./commands#folder-context-menu)
+
+- **Delete operation**: Remove one or more frontmatter properties by name from all files in scope. [Learn more →](./features/edit-properties#delete-properties)
+
+- **Set / Add operation**: Add or overwrite frontmatter key-value pairs across all files in scope. [Learn more →](./features/edit-properties#set--add-properties)
+
+- **JavaScript transform**: Write a custom function body that receives the full frontmatter object and returns the modified version. Supports arbitrary JS logic. [Learn more →](./features/edit-properties#javascript-transform)
+
+- **Scope selector**: Choose between the right-clicked folder (with or without subfolders) or the entire vault. [Learn more →](./features/scope-and-filters#scope)
+
+- **Preview diff**: Run operations in dry-run mode and view a per-file before/after diff before committing. [Learn more →](./features/preview-and-diff)
+
+- **Undo / Redo**: Every batch is wrapped in a macro command and pushed to a session-scoped undo stack. Reverse or re-apply via command palette. [Learn more →](./features/undo-redo)
+
+- **History modal**: View all past batch runs for the session, inspect their diffs, and undo them. [Learn more →](./features/history)
+
+- **Property analysis**: Analyze matched files to see property frequency, shared values, and a paginated file list with hover previews. [Learn more →](./features/property-analysis)
+
+- **Settings tab**: Configure history limit, property concurrency, and deletion concurrency. Clear session history from settings. [Learn more →](./configuration)

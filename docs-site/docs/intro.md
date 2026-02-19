@@ -25,51 +25,37 @@ Batch Properties Manipulator is an Obsidian plugin that lets you modify frontmat
 
 ## Core Features
 
-### 📁 Delete Files
+### Scope & Filters
 
-Bulk-delete files that match your scope and filter criteria. Switch to the **Delete Files** tab, set your scope and filters, click **Analyze** to preview which files will be affected, then confirm deletion. All deletions are fully undoable.
+Target a specific folder, include subfolders, or operate on the entire vault. Narrow results with filename, frontmatter, and content filters using JavaScript expressions. [Learn more →](./features/scope-and-filters)
 
-### 🗑️ Delete Properties
+### Property Analysis
 
-Remove one or more frontmatter keys from every matched file in scope. Useful for cleaning up deprecated or unwanted properties.
+Scan matched files to see property frequency, shared values, and a paginated file list with hover previews. [Learn more →](./features/property-analysis)
 
-### ✏️ Set / Add Properties
+### Edit Properties
 
-Add new properties or overwrite existing ones with a fixed value across all files in scope.
+Three operation types that run in order: **Delete** properties by name, **Set/Add** properties with typed values (string, number, boolean, list, date, datetime, JSON), and **Transform** properties with custom JavaScript. [Learn more →](./features/edit-properties)
 
-### ⚡ JavaScript Transforms
+### Delete Files
 
-Write a custom function body that receives each file's complete frontmatter object and returns the modified version. Full JavaScript — no restrictions.
+Bulk-delete files matching your scope and filters. Two-step confirmation, progress tracking, and full undo support. [Learn more →](./features/delete-files)
 
-**Example:**
+### Preview & Diff
 
-```js
-if (properties.status === "draft") {
-  properties.status = "published";
-  properties.publishedAt = new Date().toISOString().slice(0, 10);
-}
-return properties;
-```
+Run operations in dry-run mode. See a color-coded per-file diff of every property that will be added, modified, or deleted before committing. [Learn more →](./features/preview-and-diff)
 
-### 🔭 Scope Control
+### Undo & Redo
 
-Choose exactly which files to operate on:
+Every batch operation is fully undoable. Session-scoped undo/redo stacks with configurable history depth. [Learn more →](./features/undo-redo)
 
-- **This folder** — files directly in the right-clicked folder
-- **This folder + subfolders** — recursively includes all nested folders
-- **Entire vault** — every markdown file in your vault
+### History
 
-### 👁️ Preview Diff
+Review all past batch runs, inspect their diffs, and undo any of them individually. [Learn more →](./features/history)
 
-Before applying, click **Preview** to see a full per-file diff of every property that will be added, modified, or deleted.
+### Minimized Modal
 
-### ↩️ Undo / Redo
-
-Every batch operation is fully undoable. Use the command palette or the history modal to reverse or re-apply operations.
-
-### 📜 History Modal
-
-Review a log of all past batch runs in the current session, re-view their diffs, and undo any of them individually.
+Close the modal without losing your work. All inputs are preserved and can be restored from the command palette. [Learn more →](./features/minimized-modal)
 
 ---
 
@@ -79,17 +65,24 @@ Review a log of all past batch runs in the current session, re-view their diffs,
 2. Choose **"Bulk Edit Properties"**
 3. Pick a tab: **Edit Properties** to modify frontmatter, or **Delete Files** to remove files in bulk
 4. Set your scope and optional filters
-5. For Edit Properties: fill in operations, click **Preview**, then **Apply**
-6. For Delete Files: click **Analyze**, review the file list, then **Delete**
+5. Click **Analyze** to preview which files match
+6. For Edit Properties: fill in operations, click **Preview**, then **Apply**
+7. For Delete Files: review the file list, then **Delete**
+
+[Full quick start guide →](./quickstart)
 
 ---
 
 ## Documentation
 
-- [Installation](/installation) — How to install the plugin
-- [FAQ](/faq) — Common questions and answers
-- [Support](/support) — How to get help or support development
-- [Changelog](/changelog) — Release history
+- [Installation](./installation) — How to install the plugin
+- [Quick Start](./quickstart) — Step-by-step walkthrough
+- [Features](./features/overview) — All features documented
+- [Commands](./commands) — Command palette commands and folder context menu
+- [Configuration](./configuration) — Settings reference
+- [FAQ](./faq) — Common questions and answers
+- [Support](./support) — How to get help or support development
+- [Changelog](./changelog) — Release history
 
 ---
 

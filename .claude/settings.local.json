@@ -1,8 +1,5 @@
 {
   "permissions": {
-    "allow": [
-      "Bash(pnpm --version:*)",
-      "Bash(pnpm install:*)"
-    ]
+    "allow": ["Bash(pnpm --version:*)", "Bash(pnpm install:*)"]
   }
 }
