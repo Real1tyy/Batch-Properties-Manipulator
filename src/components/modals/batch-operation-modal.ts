@@ -20,6 +20,7 @@ import { executeCommandsConcurrently } from "../../core/concurrent-executor";
 import { MacroCommand } from "../../core/commands/command";
 import { PLUGIN_ID } from "../../constants";
 import { DiffModal } from "./diff-modal";
+import { ProgressModal } from "./progress-modal";
 
 const FILE_LIST_PAGE_SIZE = 50;
 
@@ -482,10 +483,10 @@ export class BatchOperationModal extends Modal {
     this.app.workspace.trigger("hover-link", {
       event,
       source: PLUGIN_ID,
-      hoverParent: this.contentEl,
+      hoverParent: this.containerEl,
       targetEl,
       linktext,
-      sourcePath: "",
+      sourcePath: this.app.workspace.getActiveFile()?.path ?? "",
     });
   }
 
@@ -1021,11 +1022,24 @@ export class BatchOperationModal extends Modal {
 
       const { propertyConcurrency } = this.settingsStore.currentSettings;
       const commands = result.macroCommand.getCommands();
+
+      const progressModal = new ProgressModal(
+        this.app,
+        commands.length,
+        "Applying changes",
+      );
+      this.close();
+      progressModal.open();
+
       const { executed, errors: execErrors } =
-        await executeCommandsConcurrently(commands, propertyConcurrency);
+        await executeCommandsConcurrently(
+          commands,
+          propertyConcurrency,
+          (completed, total) => progressModal.updateProgress(completed),
+        );
 
       if (executed.length === 0) {
-        new Notice("No changes applied — all operations failed.");
+        progressModal.showError("No changes applied — all operations failed.");
         return;
       }
 
@@ -1045,12 +1059,17 @@ export class BatchOperationModal extends Modal {
         macroCommand: executedMacro,
       });
 
-      this.close();
+      const totalErrors = result.errors.length + execErrors.length;
+      progressModal.showComplete(executed.length, totalErrors);
+
+      console.log(
+        `[BPM] Batch property edit complete: ${executed.length} succeeded, ${totalErrors} failed, ${result.diffs.length} files changed`,
+      );
+
       new DiffModal(this.app, result.diffs, "Applied Changes").open();
       new Notice(`Applied changes to ${result.diffs.length} file(s).`);
 
-      if (result.errors.length > 0 || execErrors.length > 0) {
-        const totalErrors = result.errors.length + execErrors.length;
+      if (totalErrors > 0) {
         new Notice(`${totalErrors} file(s) had errors and were skipped.`);
       }
     } catch (error) {
@@ -1067,14 +1086,24 @@ export class BatchOperationModal extends Modal {
 
     const macro = buildDeleteCommands(this.app, this.matchedFiles);
     const { deletionConcurrency } = this.settingsStore.currentSettings;
+    const commands = macro.getCommands();
+
+    const progressModal = new ProgressModal(
+      this.app,
+      commands.length,
+      "Deleting files",
+    );
+    this.close();
+    progressModal.open();
 
     const { executed, errors } = await executeCommandsConcurrently(
-      macro.getCommands(),
+      commands,
       deletionConcurrency,
+      (completed, total) => progressModal.updateProgress(completed),
     );
 
     if (executed.length === 0) {
-      new Notice("No files were deleted.");
+      progressModal.showError("No files were deleted.");
       return;
     }
 
@@ -1097,7 +1126,12 @@ export class BatchOperationModal extends Modal {
       macroCommand: executedMacro,
     });
 
-    this.close();
+    progressModal.showComplete(executed.length, errors.length);
+
+    console.log(
+      `[BPM] Batch file deletion complete: ${executed.length} deleted, ${errors.length} failed`,
+    );
+
     new Notice(
       `Deleted ${executed.length} file(s).${errors.length > 0 ? ` ${errors.length} file(s) had errors.` : ""}`,
     );

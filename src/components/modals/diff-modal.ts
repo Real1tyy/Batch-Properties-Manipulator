@@ -55,10 +55,10 @@ export class DiffModal extends Modal {
         this.app.workspace.trigger("hover-link", {
           event: e,
           source: PLUGIN_ID,
-          hoverParent: contentEl,
+          hoverParent: this.containerEl,
           targetEl: filePathSpan,
           linktext: fileDiff.filePath,
-          sourcePath: "",
+          sourcePath: this.app.workspace.getActiveFile()?.path ?? "",
         });
       });
 
