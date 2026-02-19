@@ -5,6 +5,7 @@ import { HistoryStore } from "./core/history-store";
 import { SettingsStore } from "./core/settings-store";
 import { registerFolderContextMenu } from "./components/folder-context-menu";
 import { BatchPropertiesManipulatorSettingsTab } from "./settings/settings-tab";
+import { BatchOperationModal } from "./components/modals/batch-operation-modal";
 import { HistoryModal } from "./components/modals/history-modal";
 
 export default class BatchPropertiesManipulatorPlugin extends Plugin {
@@ -94,6 +95,20 @@ export default class BatchPropertiesManipulatorPlugin extends Plugin {
       name: "Open operation history",
       callback: () => {
         this.openHistoryModal();
+      },
+    });
+
+    this.addCommand({
+      id: "open-batch-operations",
+      name: "Open batch operations",
+      callback: () => {
+        new BatchOperationModal(
+          this.app,
+          "/",
+          this.commandManager,
+          this.historyStore,
+          this.settingsStore,
+        ).open();
       },
     });
   }
