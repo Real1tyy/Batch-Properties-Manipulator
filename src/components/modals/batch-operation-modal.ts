@@ -11,10 +11,13 @@ import type {
 import { EMPTY_FILTER } from "../../types";
 import type { CommandManager } from "../../core/commands/command-manager";
 import type { HistoryStore } from "../../core/history-store";
+import type { SettingsStore } from "../../core/settings-store";
 import { executeOperations, collectAndFilterFiles } from "../../core/executor";
 import { analyzeProperties } from "../../core/property-analyzer";
 import type { AnalysisResult } from "../../core/property-analyzer";
 import { buildDeleteCommands } from "../../core/file-deleter";
+import { executeCommandsConcurrently } from "../../core/concurrent-executor";
+import { MacroCommand } from "../../core/commands/command";
 import { DiffModal } from "./diff-modal";
 
 type ModalMode = "properties" | "deleteFiles";
@@ -67,6 +70,7 @@ export class BatchOperationModal extends Modal {
   private folderPath: string;
   private commandManager: CommandManager;
   private historyStore: HistoryStore;
+  private settingsStore: SettingsStore;
 
   private mode: ModalMode = "properties";
   private operationScope: OperationScope = "folder";
@@ -88,11 +92,13 @@ export class BatchOperationModal extends Modal {
     folderPath: string,
     commandManager: CommandManager,
     historyStore: HistoryStore,
+    settingsStore: SettingsStore,
   ) {
     super(app);
     this.folderPath = folderPath;
     this.commandManager = commandManager;
     this.historyStore = historyStore;
+    this.settingsStore = settingsStore;
   }
 
   onOpen(): void {
@@ -251,12 +257,12 @@ export class BatchOperationModal extends Modal {
       });
       body.createEl("p", {
         cls: "bpm-hint",
-        text: "Function body: receives (fileName, filePath) → return true to include.",
+        text: "Expression on the filename. Available: includes(), startsWith(), endsWith(), matches(/regex/).",
       });
       const filenameTextarea = body.createEl("textarea", {
         cls: "bpm-transform-editor",
       });
-      filenameTextarea.placeholder = "return fileName.startsWith('2024-');";
+      filenameTextarea.placeholder = "startsWith('2024-') && includes('draft')";
       filenameTextarea.value = this.filter.filenameJs;
       filenameTextarea.rows = 3;
       filenameTextarea.addEventListener("input", () => {
@@ -271,12 +277,12 @@ export class BatchOperationModal extends Modal {
       });
       body.createEl("p", {
         cls: "bpm-hint",
-        text: "Function body: receives (properties) → return true to include.",
+        text: "Expression using property names directly. Must evaluate to true to include.",
       });
       const fmTextarea = body.createEl("textarea", {
         cls: "bpm-transform-editor",
       });
-      fmTextarea.placeholder = "return properties.status === 'draft';";
+      fmTextarea.placeholder = "status === 'draft'";
       fmTextarea.value = this.filter.frontmatterJs;
       fmTextarea.rows = 3;
       fmTextarea.addEventListener("input", () => {
@@ -377,25 +383,34 @@ export class BatchOperationModal extends Modal {
   }
 
   private renderFileListSection(container: HTMLElement): void {
-    this.renderCollapsibleSection(container, "Files to Delete", (body) => {
-      if (this.matchedFiles.length === 0) {
-        body.createEl("p", {
-          cls: "bpm-hint",
-          text: 'No files matched. Click "Analyze" in the Filter section to find files.',
+    const label =
+      this.matchedFiles.length > 0
+        ? `Files to Delete (${this.matchedFiles.length})`
+        : "Files to Delete";
+    this.renderCollapsibleSection(
+      container,
+      label,
+      (body) => {
+        if (this.matchedFiles.length === 0) {
+          body.createEl("p", {
+            cls: "bpm-hint",
+            text: 'No files matched. Click "Analyze" in the Filter section to find files.',
+          });
+          return;
+        }
+
+        body.createEl("div", {
+          cls: "bpm-file-list-header",
+          text: `${this.matchedFiles.length} file${this.matchedFiles.length === 1 ? "" : "s"} will be deleted`,
         });
-        return;
-      }
 
-      body.createEl("div", {
-        cls: "bpm-file-list-header",
-        text: `${this.matchedFiles.length} file${this.matchedFiles.length === 1 ? "" : "s"} will be deleted`,
-      });
-
-      const listEl = body.createDiv({ cls: "bpm-file-list" });
-      for (const file of this.matchedFiles) {
-        listEl.createDiv({ cls: "bpm-file-list-item", text: file.path });
-      }
-    });
+        const listEl = body.createDiv({ cls: "bpm-file-list" });
+        for (const file of this.matchedFiles) {
+          listEl.createDiv({ cls: "bpm-file-list-item", text: file.path });
+        }
+      },
+      true,
+    );
   }
 
   private renderDeleteFilesActions(container: HTMLElement): void {
@@ -899,7 +914,18 @@ export class BatchOperationModal extends Modal {
         return;
       }
 
-      await this.commandManager.executeCommand(result.macroCommand);
+      const { propertyConcurrency } = this.settingsStore.currentSettings;
+      const commands = result.macroCommand.getCommands();
+      const { executed, errors: execErrors } =
+        await executeCommandsConcurrently(commands, propertyConcurrency);
+
+      if (executed.length === 0) {
+        new Notice("No changes applied — all operations failed.");
+        return;
+      }
+
+      const executedMacro = MacroCommand.fromExecuted(executed);
+      this.commandManager.registerExecutedCommand(executedMacro);
 
       const runId = `${Date.now()}-${Math.random().toString(36).slice(2)}`;
       this.historyStore.add({
@@ -911,17 +937,16 @@ export class BatchOperationModal extends Modal {
         includeSubfolders: this.includeSubfolders,
         fileCount: result.fileCount,
         diffs: result.diffs,
-        macroCommand: result.macroCommand,
+        macroCommand: executedMacro,
       });
 
       this.close();
       new DiffModal(this.app, result.diffs, "Applied Changes").open();
       new Notice(`Applied changes to ${result.diffs.length} file(s).`);
 
-      if (result.errors.length > 0) {
-        new Notice(
-          `${result.errors.length} file(s) had errors and were skipped.`,
-        );
+      if (result.errors.length > 0 || execErrors.length > 0) {
+        const totalErrors = result.errors.length + execErrors.length;
+        new Notice(`${totalErrors} file(s) had errors and were skipped.`);
       }
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
@@ -935,32 +960,42 @@ export class BatchOperationModal extends Modal {
       return;
     }
 
-    const filePaths = this.matchedFiles.map((f) => f.path);
     const macro = buildDeleteCommands(this.app, this.matchedFiles);
+    const { deletionConcurrency } = this.settingsStore.currentSettings;
 
-    try {
-      await this.commandManager.executeCommand(macro);
+    const { executed, errors } = await executeCommandsConcurrently(
+      macro.getCommands(),
+      deletionConcurrency,
+    );
 
-      const runId = `${Date.now()}-${Math.random().toString(36).slice(2)}`;
-      this.historyStore.add({
-        type: "deleteFiles",
-        id: runId,
-        timestamp: new Date(),
-        scope: this.operationScope,
-        scopePath: this.folderPath,
-        includeSubfolders: this.includeSubfolders,
-        fileCount: this.matchedFiles.length,
-        deletedFilePaths: filePaths,
-        macroCommand: macro,
-      });
-
-      this.close();
-      new Notice(`Deleted ${filePaths.length} file(s).`);
-    } catch (error) {
-      const message = error instanceof Error ? error.message : String(error);
-      new Notice(`Delete completed with issues: ${message}`);
-      this.close();
+    if (executed.length === 0) {
+      new Notice("No files were deleted.");
+      return;
     }
+
+    const executedMacro = new MacroCommand(executed);
+    this.commandManager.registerExecutedCommand(executedMacro);
+
+    const deletedPaths = this.matchedFiles
+      .slice(0, executed.length)
+      .map((f) => f.path);
+    const runId = `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+    this.historyStore.add({
+      type: "deleteFiles",
+      id: runId,
+      timestamp: new Date(),
+      scope: this.operationScope,
+      scopePath: this.folderPath,
+      includeSubfolders: this.includeSubfolders,
+      fileCount: this.matchedFiles.length,
+      deletedFilePaths: deletedPaths,
+      macroCommand: executedMacro,
+    });
+
+    this.close();
+    new Notice(
+      `Deleted ${executed.length} file(s).${errors.length > 0 ? ` ${errors.length} file(s) had errors.` : ""}`,
+    );
   }
 
   onClose(): void {

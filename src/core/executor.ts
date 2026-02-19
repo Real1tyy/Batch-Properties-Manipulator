@@ -2,6 +2,8 @@ import type { App, TFile } from "obsidian";
 import {
   getUserFrontmatter,
   compareFrontmatter,
+  buildPropertyMapping,
+  sanitizeExpression,
 } from "@real1ty-obsidian-plugins";
 import type { Frontmatter } from "@real1ty-obsidian-plugins";
 import type { Operation, FileDiff, OperationScope, FileFilter } from "../types";
@@ -59,8 +61,25 @@ function matchesFilter(
 
   if (filter.filenameJs.trim()) {
     try {
-      const fn = new Function("fileName", "filePath", filter.filenameJs);
-      if (!fn(file.basename, file.path)) return false;
+      const name = file.basename;
+      const fn = new Function(
+        "includes",
+        "startsWith",
+        "endsWith",
+        "matches",
+        "fileName",
+        "filePath",
+        `"use strict"; return ${filter.filenameJs};`,
+      );
+      const result = fn(
+        (s: string) => name.includes(s),
+        (s: string) => name.startsWith(s),
+        (s: string) => name.endsWith(s),
+        (r: RegExp) => r.test(name),
+        name,
+        file.path,
+      );
+      if (!result) return false;
     } catch {
       return false;
     }
@@ -68,8 +87,13 @@ function matchesFilter(
 
   if (filter.frontmatterJs.trim()) {
     try {
-      const fn = new Function("properties", filter.frontmatterJs);
-      if (!fn(structuredClone(frontmatter) as Frontmatter)) return false;
+      const keys = Object.keys(frontmatter);
+      const mapping = buildPropertyMapping(keys);
+      const sanitized = sanitizeExpression(filter.frontmatterJs, mapping);
+      const params = Array.from(mapping.values());
+      const fn = new Function(...params, `"use strict"; return ${sanitized};`);
+      const values = keys.map((key) => frontmatter[key]);
+      if (!fn(...values)) return false;
     } catch {
       return false;
     }
