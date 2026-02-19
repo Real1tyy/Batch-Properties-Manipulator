@@ -8,4 +8,6 @@ export const COMMAND_IDS = {
 
 export const SETTINGS_DEFAULTS = {
   HISTORY_LIMIT: 20,
+  PROPERTY_CONCURRENCY: 5,
+  DELETION_CONCURRENCY: 5,
 } as const;

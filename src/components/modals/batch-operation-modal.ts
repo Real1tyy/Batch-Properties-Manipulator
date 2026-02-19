@@ -338,48 +338,109 @@ export class BatchOperationModal extends Modal {
       cls: "bpm-analysis-count",
     });
 
+    this.renderAnalysisFileList(this.analysisPanelEl);
+    this.renderAnalysisProperties(this.analysisPanelEl);
+  }
+
+  private renderAnalysisFileList(container: HTMLElement): void {
+    if (this.matchedFiles.length === 0) return;
+
+    const maxLen = 50;
+    this.renderCollapsibleSection(
+      container,
+      `Matched Files (${this.matchedFiles.length})`,
+      (body) => {
+        const listEl = body.createDiv({ cls: "bpm-file-list" });
+        for (const file of this.matchedFiles) {
+          const name =
+            file.path.length > maxLen
+              ? `…${file.path.slice(-maxLen)}`
+              : file.path;
+          const item = listEl.createDiv({
+            cls: "bpm-file-list-item bpm-copyable",
+            text: name,
+          });
+          item.title = file.path;
+          item.addEventListener(
+            "click",
+            () => void this.copyToClipboard(file.path),
+          );
+        }
+      },
+      true,
+    );
+  }
+
+  private renderAnalysisProperties(container: HTMLElement): void {
+    if (!this.analysisResult) return;
+    const result = this.analysisResult;
+
     if (result.properties.length === 0) {
-      this.analysisPanelEl.createEl("p", {
+      container.createEl("p", {
         text: "No frontmatter properties found in matched files.",
         cls: "bpm-hint",
       });
       return;
     }
 
-    const table = this.analysisPanelEl.createEl("table", {
-      cls: "bpm-prop-table",
-    });
-    const thead = table.createEl("thead");
-    const headerRow = thead.createEl("tr");
-    headerRow.createEl("th", { text: "Property" });
-    headerRow.createEl("th", { text: "Files" });
-    headerRow.createEl("th", { text: "Value" });
+    this.renderCollapsibleSection(
+      container,
+      `Properties (${result.properties.length})`,
+      (body) => {
+        const table = body.createEl("table", { cls: "bpm-prop-table" });
+        const thead = table.createEl("thead");
+        const headerRow = thead.createEl("tr");
+        headerRow.createEl("th", { text: "Property" });
+        headerRow.createEl("th", { text: "Files" });
+        headerRow.createEl("th", { text: "Value" });
 
-    const tbody = table.createEl("tbody");
+        const tbody = table.createEl("tbody");
 
-    for (const stat of result.properties) {
-      const row = tbody.createEl("tr");
-      row.createEl("td", { text: stat.key, cls: "bpm-prop-key" });
-      row.createEl("td", {
-        text: `${stat.fileCount} / ${result.matchedFileCount}`,
-        cls: "bpm-prop-count",
-      });
+        for (const stat of result.properties) {
+          const row = tbody.createEl("tr");
 
-      const valueCell = row.createEl("td", { cls: "bpm-prop-value" });
-      if (stat.hasSharedValue) {
-        const display =
-          stat.sharedValue === null || stat.sharedValue === undefined
-            ? "(null)"
-            : typeof stat.sharedValue === "object"
-              ? JSON.stringify(stat.sharedValue)
-              : String(stat.sharedValue);
-        valueCell.setText(display);
-        valueCell.addClass("bpm-prop-shared");
-      } else {
-        valueCell.setText("(varies)");
-        valueCell.addClass("bpm-prop-varies");
-      }
-    }
+          const keyCell = row.createEl("td", {
+            cls: "bpm-prop-key bpm-copyable",
+          });
+          keyCell.setText(stat.key);
+          keyCell.addEventListener(
+            "click",
+            () => void this.copyToClipboard(stat.key),
+          );
+
+          row.createEl("td", {
+            text: `${stat.fileCount} / ${result.matchedFileCount}`,
+            cls: "bpm-prop-count",
+          });
+
+          const valueCell = row.createEl("td", { cls: "bpm-prop-value" });
+          if (stat.hasSharedValue) {
+            const display =
+              stat.sharedValue === null || stat.sharedValue === undefined
+                ? "(null)"
+                : typeof stat.sharedValue === "object"
+                  ? JSON.stringify(stat.sharedValue)
+                  : String(stat.sharedValue);
+            valueCell.setText(display);
+            valueCell.addClass("bpm-prop-shared");
+            valueCell.addClass("bpm-copyable");
+            valueCell.addEventListener(
+              "click",
+              () => void this.copyToClipboard(display),
+            );
+          } else {
+            valueCell.setText("(varies)");
+            valueCell.addClass("bpm-prop-varies");
+          }
+        }
+      },
+      true,
+    );
+  }
+
+  private async copyToClipboard(text: string): Promise<void> {
+    await navigator.clipboard.writeText(text);
+    new Notice(`Copied: ${text.length > 40 ? text.slice(0, 40) + "…" : text}`);
   }
 
   private renderFileListSection(container: HTMLElement): void {

@@ -33,6 +33,15 @@ export class CommandManager {
     }
   }
 
+  registerExecutedCommand(command: Command): void {
+    this.undoStack.push(command);
+    this.redoStack = [];
+
+    if (this.undoStack.length > this.maxHistorySize) {
+      this.undoStack.shift();
+    }
+  }
+
   async undo(): Promise<boolean> {
     const command = this.undoStack.pop();
     if (!command) return false;

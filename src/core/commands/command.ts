@@ -14,6 +14,12 @@ export class MacroCommand implements Command {
     this.commands = [...commands];
   }
 
+  static fromExecuted(executedCommands: Command[]): MacroCommand {
+    const macro = new MacroCommand(executedCommands);
+    macro.executedCommands = [...executedCommands];
+    return macro;
+  }
+
   addCommand(command: Command): void {
     this.commands.push(command);
   }

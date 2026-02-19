@@ -25,6 +25,7 @@ export class BatchPropertiesManipulatorSettingsTab extends PluginSettingTab {
     containerEl.empty();
 
     this.addHistorySettings(containerEl);
+    this.addConcurrencySettings(containerEl);
     this.addActions(containerEl);
   }
 
@@ -37,6 +38,28 @@ export class BatchPropertiesManipulatorSettingsTab extends PluginSettingTab {
       desc: "Maximum number of batch operations to keep in history (1–100)",
       min: 1,
       max: 100,
+      step: 1,
+    });
+  }
+
+  private addConcurrencySettings(containerEl: HTMLElement): void {
+    new Setting(containerEl).setName("Concurrency").setHeading();
+
+    this.ui.addSlider(containerEl, {
+      key: "propertyConcurrency",
+      name: "Property edit concurrency",
+      desc: "Number of files to process in parallel during property edits (1–20)",
+      min: 1,
+      max: 20,
+      step: 1,
+    });
+
+    this.ui.addSlider(containerEl, {
+      key: "deletionConcurrency",
+      name: "File deletion concurrency",
+      desc: "Number of files to delete in parallel (1–20)",
+      min: 1,
+      max: 20,
       step: 1,
     });
   }

@@ -31,6 +31,7 @@ export default class BatchPropertiesManipulatorPlugin extends Plugin {
       this.app,
       this.commandManager,
       this.historyStore,
+      this.settingsStore,
     );
 
     this.addSettingTab(
