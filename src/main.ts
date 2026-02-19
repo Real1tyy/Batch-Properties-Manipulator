@@ -1,6 +1,8 @@
 import { Notice, Plugin } from "obsidian";
+import type { Subscription } from "rxjs";
 import { CommandManager } from "./core/commands/command-manager";
 import { HistoryStore } from "./core/history-store";
+import { SettingsStore } from "./core/settings-store";
 import { registerFolderContextMenu } from "./components/folder-context-menu";
 import { BatchPropertiesManipulatorSettingsTab } from "./settings/settings-tab";
 import { HistoryModal } from "./components/modals/history-modal";
@@ -8,10 +10,21 @@ import { HistoryModal } from "./components/modals/history-modal";
 export default class BatchPropertiesManipulatorPlugin extends Plugin {
   commandManager!: CommandManager;
   historyStore!: HistoryStore;
+  settingsStore!: SettingsStore;
+  private subscription: Subscription | null = null;
 
   async onload(): Promise<void> {
-    this.commandManager = new CommandManager();
-    this.historyStore = new HistoryStore();
+    this.settingsStore = new SettingsStore(this);
+    await this.settingsStore.loadSettings();
+
+    const { historyLimit } = this.settingsStore.currentSettings;
+    this.commandManager = new CommandManager(historyLimit);
+    this.historyStore = new HistoryStore(historyLimit);
+
+    this.subscription = this.settingsStore.settings$.subscribe((settings) => {
+      this.commandManager.setMaxHistorySize(settings.historyLimit);
+      this.historyStore.setLimit(settings.historyLimit);
+    });
 
     registerFolderContextMenu(
       this,
@@ -21,14 +34,19 @@ export default class BatchPropertiesManipulatorPlugin extends Plugin {
     );
 
     this.addSettingTab(
-      new BatchPropertiesManipulatorSettingsTab(this.app, this),
+      new BatchPropertiesManipulatorSettingsTab(
+        this.app,
+        this,
+        this.settingsStore,
+      ),
     );
 
     this.registerCommands();
   }
 
   onunload(): void {
-    // Cleanup if needed
+    this.subscription?.unsubscribe();
+    this.subscription = null;
   }
 
   openHistoryModal(): void {

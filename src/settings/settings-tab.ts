@@ -1,20 +1,48 @@
-import { PluginSettingTab, Setting } from "obsidian";
-import type { App } from "obsidian";
+import { SettingsUIBuilder } from "@real1ty-obsidian-plugins";
+import { type App, PluginSettingTab, Setting } from "obsidian";
+import type { SettingsStore } from "../core/settings-store";
+import type { BatchPropertiesManipulatorSettingsSchema } from "../types/settings";
 import type BatchPropertiesManipulatorPlugin from "../main";
 
 export class BatchPropertiesManipulatorSettingsTab extends PluginSettingTab {
   private plugin: BatchPropertiesManipulatorPlugin;
+  private ui: SettingsUIBuilder<
+    typeof BatchPropertiesManipulatorSettingsSchema
+  >;
 
-  constructor(app: App, plugin: BatchPropertiesManipulatorPlugin) {
+  constructor(
+    app: App,
+    plugin: BatchPropertiesManipulatorPlugin,
+    settingsStore: SettingsStore,
+  ) {
     super(app, plugin);
     this.plugin = plugin;
+    this.ui = new SettingsUIBuilder(settingsStore);
   }
 
   display(): void {
     const { containerEl } = this;
     containerEl.empty();
 
-    containerEl.createEl("h2", { text: "Batch Properties Manipulator" });
+    this.addHistorySettings(containerEl);
+    this.addActions(containerEl);
+  }
+
+  private addHistorySettings(containerEl: HTMLElement): void {
+    new Setting(containerEl).setName("History").setHeading();
+
+    this.ui.addSlider(containerEl, {
+      key: "historyLimit",
+      name: "History limit",
+      desc: "Maximum number of batch operations to keep in history (1–100)",
+      min: 1,
+      max: 100,
+      step: 1,
+    });
+  }
+
+  private addActions(containerEl: HTMLElement): void {
+    new Setting(containerEl).setName("Actions").setHeading();
 
     new Setting(containerEl)
       .setName("Open history")

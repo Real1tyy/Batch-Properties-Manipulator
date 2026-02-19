@@ -1,4 +1,3 @@
-import { SETTINGS_DEFAULTS } from "../../constants";
 import type { Command } from "./command";
 
 export class CommandManager {
@@ -6,8 +5,16 @@ export class CommandManager {
   private redoStack: Command[] = [];
   private maxHistorySize: number;
 
-  constructor() {
-    this.maxHistorySize = SETTINGS_DEFAULTS.HISTORY_LIMIT;
+  constructor(maxHistorySize: number) {
+    this.maxHistorySize = maxHistorySize;
+  }
+
+  setMaxHistorySize(size: number): void {
+    this.maxHistorySize = size;
+
+    while (this.undoStack.length > this.maxHistorySize) {
+      this.undoStack.shift();
+    }
   }
 
   async executeCommand(command: Command): Promise<void> {
