@@ -2,6 +2,7 @@ import { Modal } from "obsidian";
 import type { App } from "obsidian";
 import { formatChangeForDisplay } from "@real1ty-obsidian-plugins";
 import type { FileDiff } from "../../types";
+import { PLUGIN_ID } from "../../constants";
 
 const PAGE_SIZE = 50;
 
@@ -45,7 +46,21 @@ export class DiffModal extends Modal {
 
       const header = section.createDiv({ cls: "bpm-diff-header" });
       const toggle = header.createSpan({ cls: "bpm-toggle-icon", text: "▶" });
-      header.createSpan({ cls: "bpm-file-path", text: fileDiff.filePath });
+      const filePathSpan = header.createSpan({
+        cls: "bpm-file-path",
+        text: fileDiff.filePath,
+      });
+
+      filePathSpan.addEventListener("mouseenter", (e) => {
+        this.app.workspace.trigger("hover-link", {
+          event: e,
+          source: PLUGIN_ID,
+          hoverParent: contentEl,
+          targetEl: filePathSpan,
+          linktext: fileDiff.filePath,
+          sourcePath: "",
+        });
+      });
 
       const body = section.createDiv({ cls: "bpm-diff-body bpm-hidden" });
 

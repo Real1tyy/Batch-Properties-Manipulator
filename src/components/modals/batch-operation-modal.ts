@@ -18,6 +18,7 @@ import type { AnalysisResult } from "../../core/property-analyzer";
 import { buildDeleteCommands } from "../../core/file-deleter";
 import { executeCommandsConcurrently } from "../../core/concurrent-executor";
 import { MacroCommand } from "../../core/commands/command";
+import { PLUGIN_ID } from "../../constants";
 import { DiffModal } from "./diff-modal";
 
 const FILE_LIST_PAGE_SIZE = 50;
@@ -435,7 +436,6 @@ export class BatchOperationModal extends Modal {
     paths: string[],
     copyable: boolean,
   ): void {
-    const maxLen = 50;
     const listEl = container.createDiv({ cls: "bpm-file-list" });
     let visibleCount = Math.min(FILE_LIST_PAGE_SIZE, paths.length);
 
@@ -443,15 +443,16 @@ export class BatchOperationModal extends Modal {
       listEl.empty();
       const visible = paths.slice(0, visibleCount);
       for (const path of visible) {
-        const display = path.length > maxLen ? `…${path.slice(-maxLen)}` : path;
         const item = listEl.createDiv({
           cls: `bpm-file-list-item${copyable ? " bpm-copyable" : ""}`,
-          text: display,
+          text: path,
         });
-        item.title = path;
         if (copyable) {
           item.addEventListener("click", () => void this.copyToClipboard(path));
         }
+        item.addEventListener("mouseenter", (e) => {
+          this.emitHoverPreview(item, e, path);
+        });
       }
 
       if (visibleCount < paths.length) {
@@ -471,6 +472,21 @@ export class BatchOperationModal extends Modal {
     };
 
     renderItems();
+  }
+
+  private emitHoverPreview(
+    targetEl: HTMLElement,
+    event: MouseEvent,
+    linktext: string,
+  ): void {
+    this.app.workspace.trigger("hover-link", {
+      event,
+      source: PLUGIN_ID,
+      hoverParent: this.contentEl,
+      targetEl,
+      linktext,
+      sourcePath: "",
+    });
   }
 
   private renderFileListSection(container: HTMLElement): void {

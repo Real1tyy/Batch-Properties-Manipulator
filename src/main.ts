@@ -3,6 +3,7 @@ import type { Subscription } from "rxjs";
 import { CommandManager } from "./core/commands/command-manager";
 import { HistoryStore } from "./core/history-store";
 import { SettingsStore } from "./core/settings-store";
+import { PLUGIN_ID } from "./constants";
 import { registerFolderContextMenu } from "./components/folder-context-menu";
 import { BatchPropertiesManipulatorSettingsTab } from "./settings/settings-tab";
 import { BatchOperationModal } from "./components/modals/batch-operation-modal";
@@ -34,6 +35,18 @@ export default class BatchPropertiesManipulatorPlugin extends Plugin {
       this.historyStore,
       this.settingsStore,
     );
+
+    (
+      this.app.workspace as unknown as {
+        registerHoverLinkSource: (
+          id: string,
+          info: { display: string; defaultMod: boolean },
+        ) => void;
+      }
+    ).registerHoverLinkSource(PLUGIN_ID, {
+      display: "Batch Properties Manipulator",
+      defaultMod: true,
+    });
 
     this.addSettingTab(
       new BatchPropertiesManipulatorSettingsTab(
