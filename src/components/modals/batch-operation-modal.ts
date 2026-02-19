@@ -348,7 +348,7 @@ export class BatchOperationModal extends Modal {
     this.renderCollapsibleSection(container, "Filter", (body) => {
       body.createEl("p", {
         cls: "bpm-hint",
-        text: "Narrow which files are targeted. Both filters are ANDed together. Leave blank to match all files in scope.",
+        text: "Narrow which files are targeted. All filters are ANDed together. Leave blank to match all files in scope.",
       });
 
       // Filename JS
@@ -391,22 +391,42 @@ export class BatchOperationModal extends Modal {
         this.clearAnalysis();
       });
 
+      // Content JS
+      body.createEl("label", {
+        text: "Content filter",
+        cls: "bpm-filter-label",
+      });
+      body.createEl("p", {
+        cls: "bpm-hint",
+        text: "Expression on the note body. Available: includes(), startsWith(), endsWith(), matches(/regex/). Slow — reads each file.",
+      });
+      const contentTextarea = body.createEl("textarea", {
+        cls: "bpm-transform-editor",
+      });
+      contentTextarea.placeholder = "includes('TODO') && !includes('DONE')";
+      contentTextarea.value = this.filter.contentJs;
+      contentTextarea.rows = 3;
+      contentTextarea.addEventListener("input", () => {
+        this.filter.contentJs = contentTextarea.value;
+        this.clearAnalysis();
+      });
+
       const analyzeBtn = body.createEl("button", {
         text: "Analyze",
         cls: "bpm-btn bpm-btn-analyze",
       });
-      analyzeBtn.addEventListener("click", () => this.runAnalysis());
+      analyzeBtn.addEventListener("click", () => void this.runAnalysis());
     });
   }
 
-  private runAnalysis(): void {
-    this.analysisResult = analyzeProperties(this.app, {
+  private async runAnalysis(): Promise<void> {
+    this.analysisResult = await analyzeProperties(this.app, {
       scope: this.operationScope,
       scopePath: this.folderPath,
       includeSubfolders: this.includeSubfolders,
       filter: this.filter,
     });
-    this.matchedFiles = collectAndFilterFiles(
+    this.matchedFiles = await collectAndFilterFiles(
       this.app,
       this.buildCollectOptions(),
     );

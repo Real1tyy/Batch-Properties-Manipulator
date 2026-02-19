@@ -45,7 +45,7 @@ function matchesScope(file: TFile, options: CollectOptions): boolean {
   return dir === folderPath;
 }
 
-function matchesFilter(
+function matchesSyncFilters(
   file: TFile,
   frontmatter: Frontmatter,
   filter: FileFilter,
@@ -93,19 +93,53 @@ function matchesFilter(
   return true;
 }
 
-export function collectAndFilterFiles(
+function matchesContentFilter(content: string, contentJs: string): boolean {
+  try {
+    const fn = new Function(
+      "includes",
+      "startsWith",
+      "endsWith",
+      "matches",
+      "content",
+      `"use strict"; return ${contentJs};`,
+    );
+    return !!fn(
+      (s: string) => content.includes(s),
+      (s: string) => content.startsWith(s),
+      (s: string) => content.endsWith(s),
+      (r: RegExp) => r.test(content),
+      content,
+    );
+  } catch {
+    return false;
+  }
+}
+
+export async function collectAndFilterFiles(
   app: App,
   options: CollectOptions,
-): TFile[] {
+): Promise<TFile[]> {
   const allFiles = app.vault.getMarkdownFiles();
   const inScope = allFiles.filter((file) => matchesScope(file, options));
 
   if (!options.filter) return inScope;
 
-  return inScope.filter((file) => {
+  const filter = options.filter;
+  const syncMatched = inScope.filter((file) => {
     const frontmatter = getUserFrontmatter(app, file);
-    return matchesFilter(file, frontmatter, options.filter!);
+    return matchesSyncFilters(file, frontmatter, filter);
   });
+
+  if (!filter.contentJs.trim()) return syncMatched;
+
+  const results: TFile[] = [];
+  for (const file of syncMatched) {
+    const content = await app.vault.cachedRead(file);
+    if (matchesContentFilter(content, filter.contentJs)) {
+      results.push(file);
+    }
+  }
+  return results;
 }
 
 function applyOperations(
@@ -162,7 +196,7 @@ export async function executeOperations(
   app: App,
   options: ExecuteOptions,
 ): Promise<ExecuteResult> {
-  const files = collectAndFilterFiles(app, options);
+  const files = await collectAndFilterFiles(app, options);
   const macro = new MacroCommand();
   const diffs: FileDiff[] = [];
   const errors: Array<{ filePath: string; error: string }> = [];

@@ -16,15 +16,15 @@ export interface AnalysisResult {
   properties: PropertyStat[];
 }
 
-export function analyzeProperties(
+export async function analyzeProperties(
   app: App,
   options: CollectOptions,
-): AnalysisResult {
-  const scopeFiles = collectAndFilterFiles(app, {
+): Promise<AnalysisResult> {
+  const scopeFiles = await collectAndFilterFiles(app, {
     ...options,
     filter: undefined,
   });
-  const matchedFiles = collectAndFilterFiles(app, options);
+  const matchedFiles = await collectAndFilterFiles(app, options);
 
   const keyCounts = new Map<string, number>();
   const keyValues = new Map<string, unknown[]>();
