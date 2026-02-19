@@ -1,6 +1,7 @@
 {
   "name": "batch-properties-manipulator",
   "private": true,
+  "packageManager": "pnpm@10.14.0",
   "main": "main.js",
   "scripts": {
     "dev": "node esbuild.config.mjs",
