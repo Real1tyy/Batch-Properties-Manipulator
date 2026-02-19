@@ -80,6 +80,17 @@
 	font-size: 13px;
 }
 
+/* Copyable elements */
+.bpm-copyable {
+	cursor: pointer;
+	border-radius: 3px;
+	transition: background 0.1s;
+}
+
+.bpm-copyable:hover {
+	background: var(--background-modifier-hover);
+}
+
 /* Collapsible sections */
 .bpm-section {
 	border: 1px solid var(--background-modifier-border);
@@ -427,13 +438,36 @@
 	margin: 4px 0 12px;
 }
 
+/* Load more button */
+.bpm-btn-load-more {
+	align-self: center;
+	margin-top: 8px;
+	width: 100%;
+	text-align: center;
+	padding: 6px 12px;
+	border-radius: 4px;
+	border: 1px dashed var(--background-modifier-border);
+	background: transparent;
+	color: var(--text-muted);
+	cursor: pointer;
+	font-size: 12px;
+}
+
+.bpm-btn-load-more:hover {
+	background: var(--background-modifier-hover);
+	color: var(--text-normal);
+}
+
 /* Diff modal */
+.bpm-diff-modal {
+	max-height: 80vh;
+	overflow-y: auto;
+}
+
 .bpm-diff-list {
 	display: flex;
 	flex-direction: column;
 	gap: 8px;
-	max-height: 60vh;
-	overflow-y: auto;
 }
 
 .bpm-diff-section {

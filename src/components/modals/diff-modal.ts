@@ -3,9 +3,12 @@ import type { App } from "obsidian";
 import { formatChangeForDisplay } from "@real1ty-obsidian-plugins";
 import type { FileDiff } from "../../types";
 
+const PAGE_SIZE = 50;
+
 export class DiffModal extends Modal {
   private diffs: FileDiff[];
   private title: string;
+  private visibleCount = PAGE_SIZE;
 
   constructor(app: App, diffs: FileDiff[], title = "Changes Preview") {
     super(app);
@@ -14,6 +17,10 @@ export class DiffModal extends Modal {
   }
 
   onOpen(): void {
+    this.render();
+  }
+
+  private render(): void {
     const { contentEl } = this;
     contentEl.empty();
     contentEl.addClass("bpm-diff-modal");
@@ -31,15 +38,16 @@ export class DiffModal extends Modal {
     }
 
     const list = contentEl.createDiv({ cls: "bpm-diff-list" });
+    const visible = changedFiles.slice(0, this.visibleCount);
 
-    for (const fileDiff of changedFiles) {
+    for (const fileDiff of visible) {
       const section = list.createDiv({ cls: "bpm-diff-section" });
 
       const header = section.createDiv({ cls: "bpm-diff-header" });
-      const toggle = header.createSpan({ cls: "bpm-toggle-icon", text: "▼" });
+      const toggle = header.createSpan({ cls: "bpm-toggle-icon", text: "▶" });
       header.createSpan({ cls: "bpm-file-path", text: fileDiff.filePath });
 
-      const body = section.createDiv({ cls: "bpm-diff-body" });
+      const body = section.createDiv({ cls: "bpm-diff-body bpm-hidden" });
 
       for (const change of fileDiff.diff.changes) {
         const line = body.createDiv({
@@ -52,6 +60,18 @@ export class DiffModal extends Modal {
         const hidden = body.hasClass("bpm-hidden");
         body.toggleClass("bpm-hidden", !hidden);
         toggle.setText(hidden ? "▼" : "▶");
+      });
+    }
+
+    if (this.visibleCount < changedFiles.length) {
+      const remaining = changedFiles.length - this.visibleCount;
+      const loadMoreBtn = list.createEl("button", {
+        text: `Load more (${remaining} remaining)`,
+        cls: "bpm-btn bpm-btn-load-more",
+      });
+      loadMoreBtn.addEventListener("click", () => {
+        this.visibleCount += PAGE_SIZE;
+        this.render();
       });
     }
   }

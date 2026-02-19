@@ -20,6 +20,8 @@ import { executeCommandsConcurrently } from "../../core/concurrent-executor";
 import { MacroCommand } from "../../core/commands/command";
 import { DiffModal } from "./diff-modal";
 
+const FILE_LIST_PAGE_SIZE = 50;
+
 type ModalMode = "properties" | "deleteFiles";
 
 interface SetPairState {
@@ -345,27 +347,12 @@ export class BatchOperationModal extends Modal {
   private renderAnalysisFileList(container: HTMLElement): void {
     if (this.matchedFiles.length === 0) return;
 
-    const maxLen = 50;
+    const paths = this.matchedFiles.map((f) => f.path);
     this.renderCollapsibleSection(
       container,
       `Matched Files (${this.matchedFiles.length})`,
       (body) => {
-        const listEl = body.createDiv({ cls: "bpm-file-list" });
-        for (const file of this.matchedFiles) {
-          const name =
-            file.path.length > maxLen
-              ? `…${file.path.slice(-maxLen)}`
-              : file.path;
-          const item = listEl.createDiv({
-            cls: "bpm-file-list-item bpm-copyable",
-            text: name,
-          });
-          item.title = file.path;
-          item.addEventListener(
-            "click",
-            () => void this.copyToClipboard(file.path),
-          );
-        }
+        this.renderPaginatedFileList(body, paths, true);
       },
       true,
     );
@@ -443,6 +430,49 @@ export class BatchOperationModal extends Modal {
     new Notice(`Copied: ${text.length > 40 ? text.slice(0, 40) + "…" : text}`);
   }
 
+  private renderPaginatedFileList(
+    container: HTMLElement,
+    paths: string[],
+    copyable: boolean,
+  ): void {
+    const maxLen = 50;
+    const listEl = container.createDiv({ cls: "bpm-file-list" });
+    let visibleCount = Math.min(FILE_LIST_PAGE_SIZE, paths.length);
+
+    const renderItems = () => {
+      listEl.empty();
+      const visible = paths.slice(0, visibleCount);
+      for (const path of visible) {
+        const display = path.length > maxLen ? `…${path.slice(-maxLen)}` : path;
+        const item = listEl.createDiv({
+          cls: `bpm-file-list-item${copyable ? " bpm-copyable" : ""}`,
+          text: display,
+        });
+        item.title = path;
+        if (copyable) {
+          item.addEventListener("click", () => void this.copyToClipboard(path));
+        }
+      }
+
+      if (visibleCount < paths.length) {
+        const remaining = paths.length - visibleCount;
+        const loadMoreBtn = listEl.createEl("button", {
+          text: `Load more (${remaining} remaining)`,
+          cls: "bpm-btn bpm-btn-load-more",
+        });
+        loadMoreBtn.addEventListener("click", () => {
+          visibleCount = Math.min(
+            visibleCount + FILE_LIST_PAGE_SIZE,
+            paths.length,
+          );
+          renderItems();
+        });
+      }
+    };
+
+    renderItems();
+  }
+
   private renderFileListSection(container: HTMLElement): void {
     const label =
       this.matchedFiles.length > 0
@@ -465,10 +495,8 @@ export class BatchOperationModal extends Modal {
           text: `${this.matchedFiles.length} file${this.matchedFiles.length === 1 ? "" : "s"} will be deleted`,
         });
 
-        const listEl = body.createDiv({ cls: "bpm-file-list" });
-        for (const file of this.matchedFiles) {
-          listEl.createDiv({ cls: "bpm-file-list-item", text: file.path });
-        }
+        const paths = this.matchedFiles.map((f) => f.path);
+        this.renderPaginatedFileList(body, paths, false);
       },
       true,
     );
