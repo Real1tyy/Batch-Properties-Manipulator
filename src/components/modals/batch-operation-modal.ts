@@ -342,7 +342,9 @@ export class BatchOperationModal extends Modal {
       cls: "bpm-analysis-count",
     });
 
-    this.renderAnalysisFileList(this.analysisPanelEl);
+    if (this.mode === "properties") {
+      this.renderAnalysisFileList(this.analysisPanelEl);
+    }
     this.renderAnalysisProperties(this.analysisPanelEl);
   }
 
