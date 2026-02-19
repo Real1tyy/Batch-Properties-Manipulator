@@ -16,7 +16,7 @@ The easiest way to install Batch Properties Manipulator with automatic updates:
 2. **Add the plugin via BRAT**
    - Open Settings → BRAT
    - Click **Add Beta Plugin**
-   - Enter: `https://github.com/Real1tyy/BatchPropertiesManipulator`
+   - Enter: `https://github.com/Real1tyy/Batch-Properties-Manipulator`
    - Click **Add Plugin**
 
 3. **Enable the plugin**
@@ -25,7 +25,7 @@ The easiest way to install Batch Properties Manipulator with automatic updates:
 
 ## 📥 Manual Installation
 
-1. Download `main.js`, `manifest.json`, and `styles.css` from the [latest GitHub release](https://github.com/Real1tyy/BatchPropertiesManipulator/releases)
+1. Download `main.js`, `manifest.json`, and `styles.css` from the [latest GitHub release](https://github.com/Real1tyy/Batch-Properties-Manipulator/releases)
 2. Create the folder `{vault}/.obsidian/plugins/batch-properties-manipulator/`
 3. Place the three files in that folder
 4. Reload Obsidian (`Ctrl/Cmd + R`) and enable the plugin

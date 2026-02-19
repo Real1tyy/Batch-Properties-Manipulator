@@ -7,8 +7,8 @@ title: Batch Properties Manipulator
 
 # Batch Properties Manipulator
 
-![Release](https://img.shields.io/github/v/release/Real1tyy/BatchPropertiesManipulator?label=Latest%20Release&style=for-the-badge)
-![License](https://img.shields.io/github/license/Real1tyy/BatchPropertiesManipulator?style=for-the-badge)
+![Release](https://img.shields.io/github/v/release/Real1tyy/Batch-Properties-Manipulator?label=Latest%20Release&style=for-the-badge)
+![License](https://img.shields.io/github/license/Real1tyy/Batch-Properties-Manipulator?style=for-the-badge)
 ![Obsidian](https://img.shields.io/badge/obsidian-plugin-purple.svg?style=for-the-badge)
 
 **Bulk edit, delete, and transform frontmatter properties across folders or your entire Obsidian vault — with full undo/redo and a diff preview.**
@@ -88,4 +88,4 @@ Close the modal without losing your work. All inputs are preserved and can be re
 
 ## Help Shape the Future
 
-Have an idea or a bug to report? Open an issue on [GitHub](https://github.com/Real1tyy/BatchPropertiesManipulator/issues).
+Have an idea or a bug to report? Open an issue on [GitHub](https://github.com/Real1tyy/Batch-Properties-Manipulator/issues).

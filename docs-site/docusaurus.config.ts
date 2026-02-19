@@ -9,10 +9,10 @@ const config: Config = {
   favicon: "img/favicon.ico",
 
   url: "https://Real1tyy.github.io",
-  baseUrl: "/BatchPropertiesManipulator/",
+  baseUrl: "/Batch-Properties-Manipulator/",
 
   organizationName: "Real1tyy",
-  projectName: "BatchPropertiesManipulator",
+  projectName: "Batch-Properties-Manipulator",
 
   onBrokenLinks: "throw",
   onBrokenMarkdownLinks: "warn",
@@ -32,7 +32,7 @@ const config: Config = {
           routeBasePath: "/",
           sidebarPath: "./sidebars.ts",
           editUrl:
-            "https://github.com/Real1tyy/BatchPropertiesManipulator/edit/main/docs-site/",
+            "https://github.com/Real1tyy/Batch-Properties-Manipulator/edit/main/docs-site/",
           showLastUpdateAuthor: true,
           showLastUpdateTime: true,
         },
@@ -71,7 +71,7 @@ const config: Config = {
           label: "Docs",
         },
         {
-          href: "https://github.com/Real1tyy/BatchPropertiesManipulator",
+          href: "https://github.com/Real1tyy/Batch-Properties-Manipulator",
           label: "GitHub",
           position: "right",
         },
@@ -95,7 +95,7 @@ const config: Config = {
           items: [
             {
               label: "GitHub Issues",
-              href: "https://github.com/Real1tyy/BatchPropertiesManipulator/issues",
+              href: "https://github.com/Real1tyy/Batch-Properties-Manipulator/issues",
             },
             {
               label: "YouTube",

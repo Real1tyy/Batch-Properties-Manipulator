@@ -8,7 +8,7 @@ sidebar_position: 9
 
 ### Does it work on mobile?
 
-Yes. The plugin has no desktop-only APIs and should work on mobile Obsidian. If you encounter issues, please [open an issue](https://github.com/Real1tyy/BatchPropertiesManipulator/issues).
+Yes. The plugin has no desktop-only APIs and should work on mobile Obsidian. If you encounter issues, please [open an issue](https://github.com/Real1tyy/Batch-Properties-Manipulator/issues).
 
 ### Is it free?
 
