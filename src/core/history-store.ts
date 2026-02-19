@@ -1,7 +1,7 @@
-import type { OperationRun } from "../types";
+import type { HistoryRun } from "../types";
 
 export class HistoryStore {
-  private runs: OperationRun[] = [];
+  private runs: HistoryRun[] = [];
   private limit: number;
 
   constructor(limit: number) {
@@ -16,7 +16,7 @@ export class HistoryStore {
     }
   }
 
-  add(run: OperationRun): void {
+  add(run: HistoryRun): void {
     this.runs.unshift(run);
 
     if (this.runs.length > this.limit) {
@@ -24,7 +24,7 @@ export class HistoryStore {
     }
   }
 
-  getRuns(): readonly OperationRun[] {
+  getRuns(): readonly HistoryRun[] {
     return [...this.runs];
   }
 

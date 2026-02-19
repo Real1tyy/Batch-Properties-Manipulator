@@ -1,6 +1,6 @@
 import { Modal } from "obsidian";
 import type { App } from "obsidian";
-import type { OperationRun } from "../../types";
+import type { HistoryRun } from "../../types";
 import type { CommandManager } from "../../core/commands/command-manager";
 import type { HistoryStore } from "../../core/history-store";
 import { DiffModal } from "./diff-modal";
@@ -46,7 +46,7 @@ export class HistoryModal extends Modal {
     }
   }
 
-  private renderRun(container: HTMLElement, run: OperationRun): void {
+  private renderRun(container: HTMLElement, run: HistoryRun): void {
     const row = container.createDiv({ cls: "bpm-history-row" });
 
     const info = row.createDiv({ cls: "bpm-history-info" });
@@ -57,20 +57,30 @@ export class HistoryModal extends Modal {
 
     info.createEl("div", { cls: "bpm-history-timestamp", text: timestamp });
     info.createEl("div", { cls: "bpm-history-scope", text: scopeLabel });
-    info.createEl("div", {
-      cls: "bpm-history-stats",
-      text: `${run.fileCount} files scanned, ${run.diffs.length} changed`,
-    });
+
+    if (run.type === "properties") {
+      info.createEl("div", {
+        cls: "bpm-history-stats",
+        text: `${run.fileCount} files scanned, ${run.diffs.length} changed`,
+      });
+    } else {
+      info.createEl("div", {
+        cls: "bpm-history-stats",
+        text: `${run.deletedFilePaths.length} files deleted`,
+      });
+    }
 
     const actions = row.createDiv({ cls: "bpm-history-actions" });
 
-    const viewBtn = actions.createEl("button", {
-      text: "View Diff",
-      cls: "bpm-btn",
-    });
-    viewBtn.addEventListener("click", () => {
-      new DiffModal(this.app, run.diffs, `Diff — ${timestamp}`).open();
-    });
+    if (run.type === "properties") {
+      const viewBtn = actions.createEl("button", {
+        text: "View Diff",
+        cls: "bpm-btn",
+      });
+      viewBtn.addEventListener("click", () => {
+        new DiffModal(this.app, run.diffs, `Diff — ${timestamp}`).open();
+      });
+    }
 
     const undoBtn = actions.createEl("button", {
       text: "Undo",

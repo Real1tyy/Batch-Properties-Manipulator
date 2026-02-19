@@ -1,5 +1,5 @@
 import { Modal, Notice } from "obsidian";
-import type { App } from "obsidian";
+import type { App, TFile } from "obsidian";
 import type {
   Operation,
   OperationScope,
@@ -11,10 +11,13 @@ import type {
 import { EMPTY_FILTER } from "../../types";
 import type { CommandManager } from "../../core/commands/command-manager";
 import type { HistoryStore } from "../../core/history-store";
-import { executeOperations } from "../../core/executor";
+import { executeOperations, collectAndFilterFiles } from "../../core/executor";
 import { analyzeProperties } from "../../core/property-analyzer";
 import type { AnalysisResult } from "../../core/property-analyzer";
+import { buildDeleteCommands } from "../../core/file-deleter";
 import { DiffModal } from "./diff-modal";
+
+type ModalMode = "properties" | "deleteFiles";
 
 interface SetPairState {
   key: string;
@@ -65,6 +68,7 @@ export class BatchOperationModal extends Modal {
   private commandManager: CommandManager;
   private historyStore: HistoryStore;
 
+  private mode: ModalMode = "properties";
   private operationScope: OperationScope = "folder";
   private includeSubfolders = true;
   private filter: FileFilter = { ...EMPTY_FILTER };
@@ -75,6 +79,9 @@ export class BatchOperationModal extends Modal {
 
   private analysisResult: AnalysisResult | null = null;
   private analysisPanelEl: HTMLElement | null = null;
+
+  private matchedFiles: TFile[] = [];
+  private deleteConfirmActive = false;
 
   constructor(
     app: App,
@@ -97,16 +104,51 @@ export class BatchOperationModal extends Modal {
     contentEl.empty();
     contentEl.addClass("bpm-modal");
 
-    contentEl.createEl("h2", { text: "Batch Edit Properties" });
+    contentEl.createEl("h2", { text: "Batch Operations" });
 
+    this.renderTabBar(contentEl);
     this.renderScopeSection(contentEl);
     this.renderFilterSection(contentEl);
     this.analysisPanelEl = contentEl.createDiv({ cls: "bpm-analysis-panel" });
     this.renderAnalysisPanel();
-    this.renderDeleteSection(contentEl);
-    this.renderSetSection(contentEl);
-    this.renderTransformSection(contentEl);
-    this.renderActions(contentEl);
+
+    if (this.mode === "properties") {
+      this.renderDeleteSection(contentEl);
+      this.renderSetSection(contentEl);
+      this.renderTransformSection(contentEl);
+      this.renderActions(contentEl);
+    } else {
+      this.renderFileListSection(contentEl);
+      this.renderDeleteFilesActions(contentEl);
+    }
+  }
+
+  private renderTabBar(container: HTMLElement): void {
+    const tabBar = container.createDiv({ cls: "bpm-tab-bar" });
+
+    const propertiesTab = tabBar.createEl("button", {
+      text: "Edit Properties",
+      cls: `bpm-tab ${this.mode === "properties" ? "bpm-tab-active" : ""}`,
+    });
+    propertiesTab.addEventListener("click", () => {
+      if (this.mode !== "properties") {
+        this.mode = "properties";
+        this.deleteConfirmActive = false;
+        this.render();
+      }
+    });
+
+    const deleteTab = tabBar.createEl("button", {
+      text: "Delete Files",
+      cls: `bpm-tab ${this.mode === "deleteFiles" ? "bpm-tab-active" : ""}`,
+    });
+    deleteTab.addEventListener("click", () => {
+      if (this.mode !== "deleteFiles") {
+        this.mode = "deleteFiles";
+        this.deleteConfirmActive = false;
+        this.render();
+      }
+    });
   }
 
   private renderCollapsibleSection(
@@ -257,11 +299,20 @@ export class BatchOperationModal extends Modal {
       includeSubfolders: this.includeSubfolders,
       filter: this.filter,
     });
+    this.matchedFiles = collectAndFilterFiles(
+      this.app,
+      this.buildCollectOptions(),
+    );
     this.renderAnalysisPanel();
+
+    if (this.mode === "deleteFiles") {
+      this.render();
+    }
   }
 
   private clearAnalysis(): void {
     this.analysisResult = null;
+    this.matchedFiles = [];
     this.renderAnalysisPanel();
   }
 
@@ -322,6 +373,65 @@ export class BatchOperationModal extends Modal {
         valueCell.setText("(varies)");
         valueCell.addClass("bpm-prop-varies");
       }
+    }
+  }
+
+  private renderFileListSection(container: HTMLElement): void {
+    this.renderCollapsibleSection(container, "Files to Delete", (body) => {
+      if (this.matchedFiles.length === 0) {
+        body.createEl("p", {
+          cls: "bpm-hint",
+          text: 'No files matched. Click "Analyze" in the Filter section to find files.',
+        });
+        return;
+      }
+
+      body.createEl("div", {
+        cls: "bpm-file-list-header",
+        text: `${this.matchedFiles.length} file${this.matchedFiles.length === 1 ? "" : "s"} will be deleted`,
+      });
+
+      const listEl = body.createDiv({ cls: "bpm-file-list" });
+      for (const file of this.matchedFiles) {
+        listEl.createDiv({ cls: "bpm-file-list-item", text: file.path });
+      }
+    });
+  }
+
+  private renderDeleteFilesActions(container: HTMLElement): void {
+    const actionsEl = container.createDiv({ cls: "bpm-actions" });
+
+    if (this.matchedFiles.length === 0) return;
+
+    if (!this.deleteConfirmActive) {
+      const deleteBtn = actionsEl.createEl("button", {
+        text: `Delete ${this.matchedFiles.length} file${this.matchedFiles.length === 1 ? "" : "s"}`,
+        cls: "bpm-btn bpm-btn-warning",
+      });
+      deleteBtn.addEventListener("click", () => {
+        this.deleteConfirmActive = true;
+        this.render();
+      });
+    } else {
+      const warningEl = actionsEl.createDiv({ cls: "bpm-delete-warning" });
+      warningEl.createSpan({
+        text: `Are you sure? This will move ${this.matchedFiles.length} file${this.matchedFiles.length === 1 ? "" : "s"} to trash.`,
+      });
+
+      const confirmBtn = warningEl.createEl("button", {
+        text: "Confirm Delete",
+        cls: "bpm-btn bpm-btn-warning",
+      });
+      confirmBtn.addEventListener("click", () => void this.runDeleteFiles());
+
+      const cancelBtn = warningEl.createEl("button", {
+        text: "Cancel",
+        cls: "bpm-btn",
+      });
+      cancelBtn.addEventListener("click", () => {
+        this.deleteConfirmActive = false;
+        this.render();
+      });
     }
   }
 
@@ -793,6 +903,7 @@ export class BatchOperationModal extends Modal {
 
       const runId = `${Date.now()}-${Math.random().toString(36).slice(2)}`;
       this.historyStore.add({
+        type: "properties",
         id: runId,
         timestamp: new Date(),
         scope: this.operationScope,
@@ -815,6 +926,40 @@ export class BatchOperationModal extends Modal {
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
       new Notice(`Apply failed: ${message}`);
+    }
+  }
+
+  private async runDeleteFiles(): Promise<void> {
+    if (this.matchedFiles.length === 0) {
+      new Notice("No files to delete.");
+      return;
+    }
+
+    const filePaths = this.matchedFiles.map((f) => f.path);
+    const macro = buildDeleteCommands(this.app, this.matchedFiles);
+
+    try {
+      await this.commandManager.executeCommand(macro);
+
+      const runId = `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+      this.historyStore.add({
+        type: "deleteFiles",
+        id: runId,
+        timestamp: new Date(),
+        scope: this.operationScope,
+        scopePath: this.folderPath,
+        includeSubfolders: this.includeSubfolders,
+        fileCount: this.matchedFiles.length,
+        deletedFilePaths: filePaths,
+        macroCommand: macro,
+      });
+
+      this.close();
+      new Notice(`Deleted ${filePaths.length} file(s).`);
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      new Notice(`Delete completed with issues: ${message}`);
+      this.close();
     }
   }
 

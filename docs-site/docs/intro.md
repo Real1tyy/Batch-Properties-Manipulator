@@ -25,6 +25,10 @@ Batch Properties Manipulator is an Obsidian plugin that lets you modify frontmat
 
 ## Core Features
 
+### 📁 Delete Files
+
+Bulk-delete files that match your scope and filter criteria. Switch to the **Delete Files** tab, set your scope and filters, click **Analyze** to preview which files will be affected, then confirm deletion. All deletions are fully undoable.
+
 ### 🗑️ Delete Properties
 
 Remove one or more frontmatter keys from every matched file in scope. Useful for cleaning up deprecated or unwanted properties.
@@ -73,9 +77,10 @@ Review a log of all past batch runs in the current session, re-view their diffs,
 
 1. Right-click any folder in the Obsidian file explorer
 2. Choose **"Bulk Edit Properties"**
-3. Fill in one or more operations (Delete / Set / Transform)
-4. Select your scope
-5. Click **Preview** to review changes, then **Apply** to commit
+3. Pick a tab: **Edit Properties** to modify frontmatter, or **Delete Files** to remove files in bulk
+4. Set your scope and optional filters
+5. For Edit Properties: fill in operations, click **Preview**, then **Apply**
+6. For Delete Files: click **Analyze**, review the file list, then **Delete**
 
 ---
 

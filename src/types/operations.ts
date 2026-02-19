@@ -42,6 +42,7 @@ export interface FileDiff {
 }
 
 export interface OperationRun {
+  type: "properties";
   id: string;
   timestamp: Date;
   scope: OperationScope;
@@ -51,3 +52,17 @@ export interface OperationRun {
   diffs: FileDiff[];
   macroCommand: MacroCommand;
 }
+
+export interface FileDeleteRun {
+  type: "deleteFiles";
+  id: string;
+  timestamp: Date;
+  scope: OperationScope;
+  scopePath: string;
+  includeSubfolders: boolean;
+  fileCount: number;
+  deletedFilePaths: string[];
+  macroCommand: MacroCommand;
+}
+
+export type HistoryRun = OperationRun | FileDeleteRun;

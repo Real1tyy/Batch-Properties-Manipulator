@@ -8,9 +8,11 @@ All notable changes to Batch Properties Manipulator will be documented here.
 
 ---
 
-## 0.1.0 - 2026-02-17
+## 0.1.0 - 2026-02-19
 
 ### Added
+
+- **Delete Files mode**: A new tab in the batch operations modal lets you delete matched files in bulk. Use scope and filter settings to select files, preview the list, and confirm deletion. Fully undoable — deleted files can be restored via the Undo command or the History modal.
 
 - **Folder context menu**: Right-click any folder in the file explorer to open the "Bulk Edit Properties" modal.
 - **Delete operation**: Remove one or more frontmatter properties by name from all files in scope.
