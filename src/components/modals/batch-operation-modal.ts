@@ -77,7 +77,6 @@ export class BatchOperationModal extends Modal {
   private settingsStore: SettingsStore;
 
   private mode: ModalMode = "properties";
-  private operationScope: OperationScope = "folder";
   private includeSubfolders = true;
   private filter: FileFilter = { ...EMPTY_FILTER };
 
@@ -188,40 +187,31 @@ export class BatchOperationModal extends Modal {
     return section;
   }
 
+  private get operationScope(): OperationScope {
+    return this.folderPath.trim() ? "folder" : "vault";
+  }
+
   private renderScopeSection(container: HTMLElement): void {
     this.renderCollapsibleSection(container, "Scope", (body) => {
-      const scopeRow = body.createDiv({ cls: "bpm-row" });
-      scopeRow.createEl("label", { text: "Scope: " });
-
-      const select = scopeRow.createEl("select", { cls: "bpm-select" });
-      const folderOpt = select.createEl("option", {
-        text: "This folder",
-        value: "folder",
+      const dirRow = body.createDiv({ cls: "bpm-filter-row" });
+      dirRow.createEl("label", { text: "Directory", cls: "bpm-filter-label" });
+      const dirInput = dirRow.createEl("input", {
+        type: "text",
+        placeholder: "Leave empty for entire vault",
+        cls: "bpm-filter-input",
       });
-      const vaultOpt = select.createEl("option", {
-        text: "Entire vault",
-        value: "vault",
+      dirInput.value = this.folderPath;
+      dirInput.addEventListener("input", () => {
+        this.folderPath = dirInput.value;
+        subfolderRow.style.display = this.folderPath.trim() ? "" : "none";
+        this.clearAnalysis();
       });
-
-      if (this.operationScope === "folder") {
-        folderOpt.selected = true;
-      } else {
-        vaultOpt.selected = true;
-      }
 
       const subfolderRow = body.createDiv({ cls: "bpm-row" });
       subfolderRow.createEl("label", { text: "Include subfolders" });
       const checkbox = subfolderRow.createEl("input", { type: "checkbox" });
       checkbox.checked = this.includeSubfolders;
-      subfolderRow.style.display =
-        this.operationScope === "folder" ? "" : "none";
-
-      select.addEventListener("change", () => {
-        this.operationScope = select.value as OperationScope;
-        subfolderRow.style.display =
-          this.operationScope === "folder" ? "" : "none";
-        this.clearAnalysis();
-      });
+      subfolderRow.style.display = this.folderPath.trim() ? "" : "none";
 
       checkbox.addEventListener("change", () => {
         this.includeSubfolders = checkbox.checked;
@@ -234,34 +224,17 @@ export class BatchOperationModal extends Modal {
     this.renderCollapsibleSection(container, "Filter", (body) => {
       body.createEl("p", {
         cls: "bpm-hint",
-        text: "Narrow which files are targeted. All filters are ANDed together. Leave blank to match all files in scope.",
-      });
-
-      // Path regex
-      const regexRow = body.createDiv({ cls: "bpm-filter-row" });
-      regexRow.createEl("label", {
-        text: "Path regex",
-        cls: "bpm-filter-label",
-      });
-      const regexInput = regexRow.createEl("input", {
-        type: "text",
-        placeholder: "e.g. projects/.*\\.md",
-        cls: "bpm-filter-input",
-      });
-      regexInput.value = this.filter.pathRegex;
-      regexInput.addEventListener("input", () => {
-        this.filter.pathRegex = regexInput.value;
-        this.clearAnalysis();
+        text: "Narrow which files are targeted. Both filters are ANDed together. Leave blank to match all files in scope.",
       });
 
       // Filename JS
       body.createEl("label", {
-        text: "Filename filter (JS)",
+        text: "Filename filter",
         cls: "bpm-filter-label",
       });
       body.createEl("p", {
         cls: "bpm-hint",
-        text: "Expression on the filename. Available: includes(), startsWith(), endsWith(), matches(/regex/).",
+        text: "Expression on the filename. Available: includes(), startsWith(), endsWith(), matches(/regex/), filePath. Chain with && / ||.",
       });
       const filenameTextarea = body.createEl("textarea", {
         cls: "bpm-transform-editor",
@@ -276,17 +249,17 @@ export class BatchOperationModal extends Modal {
 
       // Frontmatter JS
       body.createEl("label", {
-        text: "Frontmatter filter (JS)",
+        text: "Frontmatter filter",
         cls: "bpm-filter-label",
       });
       body.createEl("p", {
         cls: "bpm-hint",
-        text: "Expression using property names directly. Must evaluate to true to include.",
+        text: "Expression using property names directly. Chain with && / ||.",
       });
       const fmTextarea = body.createEl("textarea", {
         cls: "bpm-transform-editor",
       });
-      fmTextarea.placeholder = "status === 'draft'";
+      fmTextarea.placeholder = "status === 'draft' && category !== undefined";
       fmTextarea.value = this.filter.frontmatterJs;
       fmTextarea.rows = 3;
       fmTextarea.addEventListener("input", () => {

@@ -50,15 +50,6 @@ function matchesFilter(
   frontmatter: Frontmatter,
   filter: FileFilter,
 ): boolean {
-  if (filter.pathRegex.trim()) {
-    try {
-      const regex = new RegExp(filter.pathRegex);
-      if (!regex.test(file.path)) return false;
-    } catch {
-      return false;
-    }
-  }
-
   if (filter.filenameJs.trim()) {
     try {
       const name = file.basename;
