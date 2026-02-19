@@ -1,7 +1,7 @@
 {
   "id": "batch-properties-manipulator",
   "name": "Batch Properties Manipulator",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "minAppVersion": "1.4.16",
   "description": "Batch edit, delete, and transform frontmatter properties across folders or your entire vault.",
   "author": "Real1tyy",
