@@ -1,6 +1,9 @@
-import { type RequestUrlResponse, requestUrl } from "obsidian";
+import type { App, RequestUrlResponse } from "obsidian";
+import { requestUrl } from "obsidian";
 import { AI_DEFAULTS } from "../constants";
 import type { AIProvider } from "../constants";
+import { analyzeProperties } from "./property-analyzer";
+import type { AnalysisResult } from "./property-analyzer";
 
 export interface AIFormFillerResult {
   folderPath: string;
@@ -29,6 +32,11 @@ export interface AIFormFillerResult {
   transformCode: string;
 }
 
+export interface AIFillProgress {
+  stage: "directory" | "analysis" | "operations";
+  message: string;
+}
+
 export class AIFormFillerError extends Error {
   constructor(
     message: string,
@@ -39,19 +47,50 @@ export class AIFormFillerError extends Error {
   }
 }
 
-const JSON_SCHEMA = {
+// --- Stage 1: Directory identification ---
+
+interface Stage1Result {
+  folderPath: string;
+  includeSubfolders: boolean;
+}
+
+const STAGE1_JSON_SCHEMA = {
   type: "object",
   properties: {
     folderPath: {
       type: "string",
       description:
-        "Folder path to scope the operation, or empty string for entire vault.",
+        'Folder path from the directory tree, or empty string "" for the entire vault.',
     },
     includeSubfolders: {
       type: "boolean",
       description:
         "Whether to include subfolders when a folder path is specified.",
     },
+  },
+  required: ["folderPath", "includeSubfolders"],
+  additionalProperties: false,
+};
+
+const STAGE1_SYSTEM_PROMPT = `You are a directory-identification assistant for an Obsidian plugin. The user describes a batch operation they want to perform on their vault. Your ONLY job is to identify which directory to target.
+
+You will receive:
+1. A tree of all directories in the user's vault
+2. A flat list of all directory paths for exact matching
+3. The user's natural-language description
+
+## Rules
+1. Return the EXACT folder path from the flat list. Do not invent paths.
+2. If the user says "all files", "everything", "entire vault", or doesn't mention a specific folder, return folderPath as "" (empty string).
+3. If the user mentions a folder name, find the closest match in the directory tree.
+4. Set includeSubfolders to true unless the user explicitly says "only in that folder" or "no subfolders".
+5. If multiple folders match, prefer the most specific one that fits the user's description.`;
+
+// --- Stage 2: Filters + Operations ---
+
+const STAGE2_JSON_SCHEMA = {
+  type: "object",
+  properties: {
     filenameFilter: {
       type: "string",
       description:
@@ -134,8 +173,6 @@ const JSON_SCHEMA = {
     },
   },
   required: [
-    "folderPath",
-    "includeSubfolders",
     "filenameFilter",
     "frontmatterFilter",
     "contentFilter",
@@ -146,11 +183,15 @@ const JSON_SCHEMA = {
   additionalProperties: false,
 };
 
-const SYSTEM_PROMPT = `You are a form-filling assistant for an Obsidian plugin called "Batch Properties Manipulator". The user describes what they want to do with their vault's frontmatter properties in natural language, and you produce a JSON object that populates the plugin's form fields.
+function buildStage2SystemPrompt(propertyContext: string): string {
+  return `You are a form-filling assistant for an Obsidian plugin called "Batch Properties Manipulator". The user describes what they want to do with their vault's frontmatter properties in natural language, and you produce a JSON object that populates the plugin's form fields.
 
-## Scope
-- \`folderPath\`: a folder path (e.g. "Projects/2024") or empty string "" for the entire vault.
-- \`includeSubfolders\`: true/false. Only relevant when folderPath is non-empty.
+The target directory has already been identified. Your job is to fill in the filters and operations.
+
+## Property Analysis (from the target directory)
+The following properties actually exist in the target directory. Use these EXACT property names — do not guess or invent property names.
+
+${propertyContext}
 
 ## Filters (all are expression strings, ANDed together)
 - \`filenameFilter\`: Expression on the filename. Available methods: includes("text"), startsWith("text"), endsWith("text"), matches(/regex/). Variable: filePath. Chain with && / ||.
@@ -163,13 +204,13 @@ Leave filter strings empty ("") if not needed.
 
 ## Delete Properties
 Array of objects:
-- \`key\`: property name to delete
+- \`key\`: property name to delete (must be an EXACT property name from the analysis above)
 - \`deleteMode\`: "property" (delete entire key) or "values" (remove specific values from a list)
 - \`valuesToRemove\`: array of strings — values to remove when deleteMode is "values"; empty array [] when "property"
 
 ## Set Properties
 Array of objects:
-- \`key\`: property name
+- \`key\`: property name (use exact names from the analysis when referring to existing properties)
 - \`valueType\`: one of "string", "number", "boolean", "list", "date", "datetime", "object"
 - \`value\`: always a string. Encoding:
   - string: literal value, e.g. "hello"
@@ -191,11 +232,89 @@ Array of objects:
 2. Use empty strings and empty arrays for unused fields.
 3. Only set fields that the user's request requires.
 4. Do not invent filter conditions the user didn't ask for.
-5. When the user says "all files" or "everything", use empty folderPath and no filters.`;
+5. When the user says "all files" or "everything", use no filters.
+6. The user's description of property names may not match exactly — find the closest match from the property analysis above.`;
+}
+
+// --- Directory tree builder ---
+
+function buildDirectoryTree(app: App): string {
+  const files = app.vault.getMarkdownFiles();
+  const folderPaths = new Set<string>();
+
+  for (const file of files) {
+    const lastSlash = file.path.lastIndexOf("/");
+    if (lastSlash > 0) {
+      const folder = file.path.substring(0, lastSlash);
+      folderPaths.add(folder);
+      // Add parent folders too
+      let parent = folder;
+      while (parent.includes("/")) {
+        parent = parent.substring(0, parent.lastIndexOf("/"));
+        folderPaths.add(parent);
+      }
+    }
+  }
+
+  const sorted = Array.from(folderPaths).sort();
+
+  if (sorted.length === 0) {
+    return "The vault has no subdirectories — all files are at the root level.\n\nFlat path list:\n(none)";
+  }
+
+  // Build indented tree
+  const treeLines: string[] = [];
+  for (const path of sorted) {
+    const depth = path.split("/").length - 1;
+    const name = path.substring(path.lastIndexOf("/") + 1);
+    treeLines.push(`${"  ".repeat(depth)}${name}/`);
+  }
+
+  // Flat list for exact matching
+  const flatList = sorted.join("\n");
+
+  return `Directory tree:\n${treeLines.join("\n")}\n\nFlat path list (use these exact paths):\n${flatList}`;
+}
+
+// --- Property analysis formatter ---
+
+function formatPropertyAnalysis(analysis: AnalysisResult): string {
+  if (analysis.properties.length === 0) {
+    return `${analysis.matchedFileCount} files in scope. No frontmatter properties found.`;
+  }
+
+  const lines: string[] = [
+    `${analysis.matchedFileCount} files in scope, ${analysis.properties.length} unique properties:`,
+    "",
+  ];
+
+  for (const stat of analysis.properties) {
+    let valueInfo: string;
+    if (stat.hasSharedValue) {
+      const display =
+        stat.sharedValue === null || stat.sharedValue === undefined
+          ? "null"
+          : typeof stat.sharedValue === "object"
+            ? JSON.stringify(stat.sharedValue)
+            : String(stat.sharedValue);
+      valueInfo = `all = ${display}`;
+    } else {
+      valueInfo = "varies";
+    }
+    lines.push(`- "${stat.key}" (${stat.fileCount} files, ${valueInfo})`);
+  }
+
+  return lines.join("\n");
+}
+
+// --- AI API calls ---
 
 async function callOpenAI(
   apiKey: string,
   model: string,
+  systemPrompt: string,
+  schema: Record<string, unknown>,
+  schemaName: string,
   userPrompt: string,
 ): Promise<string> {
   const response = await requestUrl({
@@ -208,16 +327,12 @@ async function callOpenAI(
     body: JSON.stringify({
       model,
       messages: [
-        { role: "system", content: SYSTEM_PROMPT },
+        { role: "system", content: systemPrompt },
         { role: "user", content: userPrompt },
       ],
       response_format: {
         type: "json_schema",
-        json_schema: {
-          name: "batch_operation",
-          strict: true,
-          schema: JSON_SCHEMA,
-        },
+        json_schema: { name: schemaName, strict: true, schema },
       },
     }),
     throw: false,
@@ -241,6 +356,9 @@ async function callOpenAI(
 async function callAnthropic(
   apiKey: string,
   model: string,
+  systemPrompt: string,
+  schema: Record<string, unknown>,
+  _schemaName: string,
   userPrompt: string,
 ): Promise<string> {
   const response = await requestUrl({
@@ -254,12 +372,12 @@ async function callAnthropic(
     body: JSON.stringify({
       model,
       max_tokens: 4096,
-      system: SYSTEM_PROMPT,
+      system: systemPrompt,
       messages: [{ role: "user", content: userPrompt }],
       output_config: {
         format: {
           type: "json_schema",
-          schema: JSON_SCHEMA,
+          schema,
         },
       },
     }),
@@ -279,6 +397,20 @@ async function callAnthropic(
     );
   }
   return textBlock.text;
+}
+
+function callAI(
+  provider: AIProvider,
+  apiKey: string,
+  model: string,
+  systemPrompt: string,
+  schema: Record<string, unknown>,
+  schemaName: string,
+  userPrompt: string,
+): Promise<string> {
+  return provider === "anthropic"
+    ? callAnthropic(apiKey, model, systemPrompt, schema, schemaName, userPrompt)
+    : callOpenAI(apiKey, model, systemPrompt, schema, schemaName, userPrompt);
 }
 
 function handleHTTPError(response: RequestUrlResponse, provider: string): void {
@@ -311,11 +443,15 @@ function handleHTTPError(response: RequestUrlResponse, provider: string): void {
   }
 }
 
+// --- Main two-stage flow ---
+
 export async function fillFormWithAI(
+  app: App,
   apiKey: string,
   model: string,
   provider: AIProvider,
   userPrompt: string,
+  onProgress?: (progress: AIFillProgress) => void,
 ): Promise<AIFormFillerResult> {
   if (!userPrompt.trim()) {
     throw new AIFormFillerError(
@@ -323,13 +459,88 @@ export async function fillFormWithAI(
     );
   }
 
-  const content =
-    provider === "anthropic"
-      ? await callAnthropic(apiKey, model, userPrompt)
-      : await callOpenAI(apiKey, model, userPrompt);
+  // Stage 1: Identify target directory
+  onProgress?.({
+    stage: "directory",
+    message: "Identifying target directory...",
+  });
+
+  const directoryTree = buildDirectoryTree(app);
+  const stage1Prompt = `${userPrompt}\n\n---\n\n${directoryTree}`;
+
+  let stage1: Stage1Result;
+  try {
+    const stage1Content = await callAI(
+      provider,
+      apiKey,
+      model,
+      STAGE1_SYSTEM_PROMPT,
+      STAGE1_JSON_SCHEMA as Record<string, unknown>,
+      "directory_identification",
+      stage1Prompt,
+    );
+    stage1 = JSON.parse(stage1Content) as Stage1Result;
+  } catch (error) {
+    if (error instanceof AIFormFillerError) {
+      throw new AIFormFillerError(
+        `Directory identification: ${error.message}`,
+        error.statusCode,
+      );
+    }
+    throw new AIFormFillerError(
+      "Directory identification: Failed to parse AI response. Please try again.",
+    );
+  }
+
+  // Stage 2: Analyze properties in the identified directory
+  onProgress?.({ stage: "analysis", message: "Analyzing properties..." });
+
+  const analysis = await analyzeProperties(app, {
+    scope: stage1.folderPath.trim() ? "folder" : "vault",
+    scopePath: stage1.folderPath,
+    includeSubfolders: stage1.includeSubfolders,
+  });
+
+  const propertyContext = formatPropertyAnalysis(analysis);
+
+  // Stage 3: Fill filters + operations with property context
+  onProgress?.({ stage: "operations", message: "Filling operations..." });
+
+  const stage2SystemPrompt = buildStage2SystemPrompt(propertyContext);
+  let stage2Content: string;
+  try {
+    stage2Content = await callAI(
+      provider,
+      apiKey,
+      model,
+      stage2SystemPrompt,
+      STAGE2_JSON_SCHEMA as Record<string, unknown>,
+      "batch_operation",
+      userPrompt,
+    );
+  } catch (error) {
+    if (error instanceof AIFormFillerError) {
+      throw new AIFormFillerError(
+        `Operations: ${error.message}`,
+        error.statusCode,
+      );
+    }
+    throw new AIFormFillerError(
+      "Operations: Failed to parse AI response. Please try again.",
+    );
+  }
 
   try {
-    return JSON.parse(content) as AIFormFillerResult;
+    const stage2 = JSON.parse(stage2Content) as Omit<
+      AIFormFillerResult,
+      "folderPath" | "includeSubfolders"
+    >;
+
+    return {
+      folderPath: stage1.folderPath,
+      includeSubfolders: stage1.includeSubfolders,
+      ...stage2,
+    };
   } catch {
     throw new AIFormFillerError(
       "Failed to parse AI response. Please try again.",

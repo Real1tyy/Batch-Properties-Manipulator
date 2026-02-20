@@ -8,11 +8,13 @@ Describe what you want in plain English, and the AI fills the batch operation fo
 
 ## Supported Models
 
-| Model             | Provider  | Notes                      |
-| ----------------- | --------- | -------------------------- |
-| Claude Sonnet 4.5 | Anthropic | Recommended — high quality |
-| GPT-4o Mini       | OpenAI    | Fast and cheap             |
-| GPT-4o            | OpenAI    | Best quality (OpenAI)      |
+| Model             | Provider  | Notes                                    |
+| ----------------- | --------- | ---------------------------------------- |
+| Claude Opus 4.6   | Anthropic | Best quality — deep reasoning            |
+| Claude Sonnet 4.6 | Anthropic | Recommended — balanced quality and speed |
+| Claude Haiku 4.5  | Anthropic | Fast and cheap                           |
+| GPT-4o Mini       | OpenAI    | Fast and cheap                           |
+| GPT-4o            | OpenAI    | Best quality (OpenAI)                    |
 
 ## Setup
 
@@ -29,9 +31,21 @@ The AI section only appears in the modal when the selected model's API key is co
 1. Open the batch operations modal.
 2. At the top, type a description of what you want to do in the **AI Assistant** text area.
 3. Click **Fill Form** (or press `Ctrl/Cmd+Enter`).
-4. The AI generates values for all form fields — scope, filters, delete properties, set properties, and transform code.
+4. The AI processes your request in multiple steps (see below), then fills all form fields.
 5. **Review the filled fields** and adjust anything as needed.
 6. Click **Preview** or **Apply** as usual.
+
+## How It Works
+
+The AI assistant uses a two-step process to produce accurate results:
+
+1. **Directory identification** — The AI receives a tree of all directories in your vault and picks the one that matches your description. The status shows "Identifying target directory...".
+2. **Property analysis** — The plugin scans all files in the identified directory and analyzes their frontmatter properties (names, types, values). The status shows "Analyzing properties...".
+3. **Operations filling** — The AI receives the real property analysis and uses it to fill filters, delete/set operations, and transforms with exact property names. The status shows "Filling operations...".
+
+After all steps complete, the plugin automatically runs an analysis so you can immediately see how many files match.
+
+This two-step approach means the AI works with your vault's actual structure and property names, rather than guessing — producing much more accurate form fills.
 
 ## Examples
 
@@ -44,6 +58,8 @@ The AI section only appears in the modal when the selected model's API key is co
 
 ## Privacy
 
-- Only the text you type in the AI prompt is sent to the selected provider (Anthropic or OpenAI). No vault content, filenames, or property values are sent.
+- Your vault's **directory structure** (folder names only, not file names or contents) is sent to the AI in the first step.
+- A **summary of property names and statistics** (property names, how many files have each property, and whether all values are the same) is sent in the second step. Individual file contents are never sent.
+- Your **AI prompt text** is sent in both steps.
 - Your API keys are stored securely in Obsidian's SecretStorage (not in the plugin's `data.json`) and are only used to authenticate with the respective API.
 - The AI response is processed entirely on your device.

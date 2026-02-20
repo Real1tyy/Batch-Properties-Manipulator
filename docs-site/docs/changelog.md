@@ -10,7 +10,9 @@ All notable changes to Batch Properties Manipulator will be documented here.
 
 ## 0.3.0 - 2026-02-20
 
-- **AI Assistant**: Describe what you want in plain English and the AI fills the batch operation form automatically — scope, filters, delete/set operations, and transforms. Supports Claude Sonnet 4.5, GPT-4o Mini, and GPT-4o. API keys are stored securely via Obsidian's SecretStorage. [Learn more →](./features/ai-assistant)
+- **AI Assistant**: Describe what you want in plain English and the AI fills the batch operation form automatically — scope, filters, delete/set operations, and transforms. Supports Claude Opus 4.6, Sonnet 4.6, Haiku 4.5, GPT-4o Mini, and GPT-4o. API keys are stored securely via Obsidian's SecretStorage. [Learn more →](./features/ai-assistant)
+
+- **Multi-step AI form filling**: The AI assistant now uses a two-step process — it first identifies the target directory from your vault's actual folder structure, then analyzes the real properties in that directory before filling filters and operations. This produces much more accurate results since the AI sees real property names instead of guessing. [Learn more →](./features/ai-assistant#how-it-works)
 
 - **Content filter**: Filter files by their text content using JavaScript expressions — `includes()`, `startsWith()`, `endsWith()`, `matches(/regex/)`, and the raw `content` variable are available directly. [Learn more →](./features/scope-and-filters#content-filter)
 

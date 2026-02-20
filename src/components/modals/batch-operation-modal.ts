@@ -22,7 +22,10 @@ import { MacroCommand } from "../../core/commands/command";
 import { MinimizedBatchModalManager } from "../../core/minimized-modal-manager";
 import type { MinimizedBatchModalState } from "../../core/minimized-modal-manager";
 import { fillFormWithAI, AIFormFillerError } from "../../core/ai-form-filler";
-import type { AIFormFillerResult } from "../../core/ai-form-filler";
+import type {
+  AIFormFillerResult,
+  AIFillProgress,
+} from "../../core/ai-form-filler";
 import { AI_DEFAULTS, PLUGIN_ID } from "../../constants";
 import { DiffModal } from "./diff-modal";
 import { ProgressModal } from "./progress-modal";
@@ -291,16 +294,28 @@ export class BatchOperationModal extends Modal {
     const resolved = this.resolveAIApiKey();
     if (!resolved) return;
 
-    const section = container.createDiv({ cls: "bpm-ai-section" });
+    this.renderCollapsibleSection(container, "AI Assistant", (body) => {
+      this.renderAISectionBody(body, resolved);
+    });
+  }
 
-    const headerRow = section.createDiv({ cls: "bpm-ai-header" });
-    headerRow.createSpan({ text: "AI Assistant", cls: "bpm-ai-label" });
-    headerRow.createSpan({
+  private renderAISectionBody(
+    body: HTMLElement,
+    resolved: {
+      apiKey: string;
+      model: string;
+      provider: "openai" | "anthropic";
+    },
+  ): void {
+    body.addClass("bpm-ai-section");
+
+    const hintRow = body.createDiv({ cls: "bpm-ai-header" });
+    hintRow.createSpan({
       text: `${Platform.isMacOS ? "⌘" : "Ctrl"}+Enter to fill`,
       cls: "bpm-hint",
     });
 
-    const inputRow = section.createDiv({ cls: "bpm-ai-input-row" });
+    const inputRow = body.createDiv({ cls: "bpm-ai-input-row" });
 
     const textarea = inputRow.createEl("textarea", {
       cls: "bpm-ai-textarea",
@@ -318,7 +333,7 @@ export class BatchOperationModal extends Modal {
       cls: "bpm-btn bpm-btn-cta bpm-ai-fill-btn",
     });
 
-    const statusEl = section.createDiv({ cls: "bpm-ai-status bpm-hidden" });
+    const statusEl = body.createDiv({ cls: "bpm-ai-status bpm-hidden" });
 
     const runAIFill = async () => {
       if (!this.aiPromptText.trim()) {
@@ -332,16 +347,23 @@ export class BatchOperationModal extends Modal {
       textarea.disabled = true;
       statusEl.removeClass("bpm-hidden");
       statusEl.className = "bpm-ai-status bpm-ai-status-loading";
-      statusEl.setText("Generating...");
+      statusEl.setText("Identifying target directory...");
+
+      const onProgress = (progress: AIFillProgress) => {
+        statusEl.setText(progress.message);
+      };
 
       try {
         const result = await fillFormWithAI(
+          this.app,
           resolved.apiKey,
           resolved.model,
           resolved.provider,
           this.aiPromptText,
+          onProgress,
         );
         this.applyAIResult(result);
+        await this.runAnalysis();
         statusEl.className = "bpm-ai-status bpm-ai-status-success";
         statusEl.setText("Form filled successfully. Review the fields below.");
       } catch (error) {
