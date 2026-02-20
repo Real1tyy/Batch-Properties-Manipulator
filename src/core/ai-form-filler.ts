@@ -77,14 +77,16 @@ const STAGE1_SYSTEM_PROMPT = `You are a directory-identification assistant for a
 You will receive:
 1. A tree of all directories in the user's vault
 2. A flat list of all directory paths for exact matching
-3. The user's natural-language description
+3. The currently selected directory in the modal (if any)
+4. The user's natural-language description
 
 ## Rules
 1. Return the EXACT folder path from the flat list. Do not invent paths.
-2. If the user says "all files", "everything", "entire vault", or doesn't mention a specific folder, return folderPath as "" (empty string).
-3. If the user mentions a folder name, find the closest match in the directory tree.
-4. Set includeSubfolders to true unless the user explicitly says "only in that folder" or "no subfolders".
-5. If multiple folders match, prefer the most specific one that fits the user's description.`;
+2. If the user explicitly mentions a folder name, find the closest match in the directory tree.
+3. If the user says "all files", "everything", or "entire vault", return folderPath as "" (empty string).
+4. If the user does NOT mention any directory at all, use the currently selected directory. The user opened the modal scoped to that directory and expects operations to apply there.
+5. Set includeSubfolders to true unless the user explicitly says "only in that folder" or "no subfolders".
+6. If multiple folders match, prefer the most specific one that fits the user's description.`;
 
 // --- Stage 2: Filters + Operations ---
 
@@ -451,6 +453,7 @@ export async function fillFormWithAI(
   model: string,
   provider: AIProvider,
   userPrompt: string,
+  currentFolderPath: string,
   onProgress?: (progress: AIFillProgress) => void,
 ): Promise<AIFormFillerResult> {
   if (!userPrompt.trim()) {
@@ -466,7 +469,10 @@ export async function fillFormWithAI(
   });
 
   const directoryTree = buildDirectoryTree(app);
-  const stage1Prompt = `${userPrompt}\n\n---\n\n${directoryTree}`;
+  const currentDirContext = currentFolderPath.trim()
+    ? `Currently selected directory: "${currentFolderPath}"`
+    : "Currently selected directory: (entire vault — no directory selected)";
+  const stage1Prompt = `${userPrompt}\n\n---\n\n${currentDirContext}\n\n${directoryTree}`;
 
   let stage1: Stage1Result;
   try {

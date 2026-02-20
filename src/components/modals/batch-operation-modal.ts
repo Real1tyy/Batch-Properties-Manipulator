@@ -268,17 +268,35 @@ export class BatchOperationModal extends Modal {
     }
   }
 
+  private resolveAIModel(): {
+    model: string;
+    provider: "openai" | "anthropic";
+    label: string;
+  } | null {
+    const settings = this.settingsStore.currentSettings;
+    const selectedModel = AI_DEFAULTS.MODEL_OPTIONS[settings.aiModel]
+      ? settings.aiModel
+      : AI_DEFAULTS.DEFAULT_MODEL;
+    const modelOption = AI_DEFAULTS.MODEL_OPTIONS[selectedModel];
+    if (!modelOption) return null;
+    return {
+      model: selectedModel,
+      provider: modelOption.provider,
+      label: modelOption.label,
+    };
+  }
+
   private resolveAIApiKey(): {
     apiKey: string;
     model: string;
     provider: "openai" | "anthropic";
   } | null {
-    const settings = this.settingsStore.currentSettings;
-    const modelOption = AI_DEFAULTS.MODEL_OPTIONS[settings.aiModel];
-    if (!modelOption) return null;
+    const modelInfo = this.resolveAIModel();
+    if (!modelInfo) return null;
 
+    const settings = this.settingsStore.currentSettings;
     const secretName =
-      modelOption.provider === "anthropic"
+      modelInfo.provider === "anthropic"
         ? settings.anthropicApiKeySecretName
         : settings.openaiApiKeySecretName;
 
@@ -287,14 +305,25 @@ export class BatchOperationModal extends Modal {
     const apiKey = this.secretManager.getSecret(secretName);
     if (!apiKey) return null;
 
-    return { apiKey, model: settings.aiModel, provider: modelOption.provider };
+    return { apiKey, model: modelInfo.model, provider: modelInfo.provider };
   }
 
   private renderAISection(container: HTMLElement): void {
-    const resolved = this.resolveAIApiKey();
-    if (!resolved) return;
+    const modelInfo = this.resolveAIModel();
+    if (!modelInfo) return;
 
     this.renderCollapsibleSection(container, "AI Assistant", (body) => {
+      const resolved = this.resolveAIApiKey();
+      if (!resolved) {
+        body.addClass("bpm-ai-section");
+        const providerName =
+          modelInfo.provider === "anthropic" ? "Anthropic" : "OpenAI";
+        body.createEl("p", {
+          cls: "bpm-hint",
+          text: `Selected model: ${modelInfo.label}. Configure your ${providerName} API key in Settings → Batch Properties Manipulator → AI Assistant to enable this feature.`,
+        });
+        return;
+      }
       this.renderAISectionBody(body, resolved);
     });
   }
@@ -360,6 +389,7 @@ export class BatchOperationModal extends Modal {
           resolved.model,
           resolved.provider,
           this.aiPromptText,
+          this.folderPath,
           onProgress,
         );
         this.applyAIResult(result);

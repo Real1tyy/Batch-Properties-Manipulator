@@ -13,8 +13,10 @@ Describe what you want in plain English, and the AI fills the batch operation fo
 | Claude Opus 4.6   | Anthropic | Best quality — deep reasoning            |
 | Claude Sonnet 4.6 | Anthropic | Recommended — balanced quality and speed |
 | Claude Haiku 4.5  | Anthropic | Fast and cheap                           |
-| GPT-4o Mini       | OpenAI    | Fast and cheap                           |
-| GPT-4o            | OpenAI    | Best quality (OpenAI)                    |
+| GPT-5.2           | OpenAI    | Best quality (OpenAI)                    |
+| GPT-5.1           | OpenAI    | Strong general-purpose                   |
+| GPT-5 Mini        | OpenAI    | Fast and cheap                           |
+| GPT-5 Nano        | OpenAI    | Ultra cheap — lightweight tasks          |
 
 ## Setup
 

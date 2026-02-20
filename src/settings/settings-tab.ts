@@ -81,7 +81,11 @@ export class BatchPropertiesManipulatorSettingsTab extends PluginSettingTab {
         )) {
           dropdown.addOption(value, option.label);
         }
-        dropdown.setValue(this.plugin.settingsStore.currentSettings.aiModel);
+        const savedModel = this.plugin.settingsStore.currentSettings.aiModel;
+        const validModel = AI_DEFAULTS.MODEL_OPTIONS[savedModel]
+          ? savedModel
+          : AI_DEFAULTS.DEFAULT_MODEL;
+        dropdown.setValue(validModel);
         dropdown.onChange(async (value) => {
           await this.plugin.settingsStore.updateProperty("aiModel", value);
         });

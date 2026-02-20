@@ -31,8 +31,10 @@ export const AI_DEFAULTS = {
       label: "Claude Haiku 4.5 (fast, cheap)",
       provider: "anthropic",
     },
-    "gpt-4o-mini": { label: "GPT-4o Mini (fast, cheap)", provider: "openai" },
-    "gpt-4o": { label: "GPT-4o (best quality, OpenAI)", provider: "openai" },
+    "gpt-5.2": { label: "GPT-5.2 (best quality, OpenAI)", provider: "openai" },
+    "gpt-5.1": { label: "GPT-5.1", provider: "openai" },
+    "gpt-5-mini": { label: "GPT-5 Mini (fast, cheap)", provider: "openai" },
+    "gpt-5-nano": { label: "GPT-5 Nano (ultra cheap)", provider: "openai" },
   } as Record<string, AIModelOption>,
 } as const;
 
