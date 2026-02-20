@@ -1,4 +1,4 @@
-import { Modal, Notice } from "obsidian";
+import { Modal, Notice, Platform } from "obsidian";
 import type { App, TFile } from "obsidian";
 import type {
   Operation,
@@ -11,6 +11,7 @@ import type {
 import { EMPTY_FILTER } from "../../types";
 import type { CommandManager } from "../../core/commands/command-manager";
 import type { HistoryStore } from "../../core/history-store";
+import type { SecretManager } from "../../core/secret-manager";
 import type { SettingsStore } from "../../core/settings-store";
 import { executeOperations, collectAndFilterFiles } from "../../core/executor";
 import { analyzeProperties } from "../../core/property-analyzer";
@@ -20,7 +21,9 @@ import { executeCommandsConcurrently } from "../../core/concurrent-executor";
 import { MacroCommand } from "../../core/commands/command";
 import { MinimizedBatchModalManager } from "../../core/minimized-modal-manager";
 import type { MinimizedBatchModalState } from "../../core/minimized-modal-manager";
-import { PLUGIN_ID } from "../../constants";
+import { fillFormWithAI, AIFormFillerError } from "../../core/ai-form-filler";
+import type { AIFormFillerResult } from "../../core/ai-form-filler";
+import { AI_DEFAULTS, PLUGIN_ID } from "../../constants";
 import { DiffModal } from "./diff-modal";
 import { ProgressModal } from "./progress-modal";
 
@@ -76,6 +79,7 @@ export class BatchOperationModal extends Modal {
   private folderPath: string;
   private commandManager: CommandManager;
   private historyStore: HistoryStore;
+  private secretManager: SecretManager;
   private settingsStore: SettingsStore;
 
   private mode: ModalMode = "properties";
@@ -92,6 +96,8 @@ export class BatchOperationModal extends Modal {
   private matchedFiles: TFile[] = [];
   private deleteConfirmActive = false;
 
+  private aiPromptText = "";
+
   private pendingRestoreState: MinimizedBatchModalState | null = null;
   private isClosingForReal = false;
 
@@ -100,12 +106,14 @@ export class BatchOperationModal extends Modal {
     folderPath: string,
     commandManager: CommandManager,
     historyStore: HistoryStore,
+    secretManager: SecretManager,
     settingsStore: SettingsStore,
   ) {
     super(app);
     this.folderPath = folderPath;
     this.commandManager = commandManager;
     this.historyStore = historyStore;
+    this.secretManager = secretManager;
     this.settingsStore = settingsStore;
   }
 
@@ -238,6 +246,7 @@ export class BatchOperationModal extends Modal {
     contentEl.addClass("bpm-modal");
 
     this.renderHeader(contentEl);
+    this.renderAISection(contentEl);
 
     this.renderTabBar(contentEl);
     this.renderScopeSection(contentEl);
@@ -254,6 +263,175 @@ export class BatchOperationModal extends Modal {
       this.renderFileListSection(contentEl);
       this.renderDeleteFilesActions(contentEl);
     }
+  }
+
+  private resolveAIApiKey(): {
+    apiKey: string;
+    model: string;
+    provider: "openai" | "anthropic";
+  } | null {
+    const settings = this.settingsStore.currentSettings;
+    const modelOption = AI_DEFAULTS.MODEL_OPTIONS[settings.aiModel];
+    if (!modelOption) return null;
+
+    const secretName =
+      modelOption.provider === "anthropic"
+        ? settings.anthropicApiKeySecretName
+        : settings.openaiApiKeySecretName;
+
+    if (!secretName) return null;
+
+    const apiKey = this.secretManager.getSecret(secretName);
+    if (!apiKey) return null;
+
+    return { apiKey, model: settings.aiModel, provider: modelOption.provider };
+  }
+
+  private renderAISection(container: HTMLElement): void {
+    const resolved = this.resolveAIApiKey();
+    if (!resolved) return;
+
+    const section = container.createDiv({ cls: "bpm-ai-section" });
+
+    const headerRow = section.createDiv({ cls: "bpm-ai-header" });
+    headerRow.createSpan({ text: "AI Assistant", cls: "bpm-ai-label" });
+    headerRow.createSpan({
+      text: `${Platform.isMacOS ? "⌘" : "Ctrl"}+Enter to fill`,
+      cls: "bpm-hint",
+    });
+
+    const inputRow = section.createDiv({ cls: "bpm-ai-input-row" });
+
+    const textarea = inputRow.createEl("textarea", {
+      cls: "bpm-ai-textarea",
+      placeholder:
+        'e.g. "Set status to published for all files in Projects/ that have draft: true"',
+    });
+    textarea.rows = 2;
+    textarea.value = this.aiPromptText;
+    textarea.addEventListener("input", () => {
+      this.aiPromptText = textarea.value;
+    });
+
+    const fillBtn = inputRow.createEl("button", {
+      text: "Fill Form",
+      cls: "bpm-btn bpm-btn-cta bpm-ai-fill-btn",
+    });
+
+    const statusEl = section.createDiv({ cls: "bpm-ai-status bpm-hidden" });
+
+    const runAIFill = async () => {
+      if (!this.aiPromptText.trim()) {
+        statusEl.removeClass("bpm-hidden");
+        statusEl.className = "bpm-ai-status bpm-ai-status-error";
+        statusEl.setText("Please enter a description.");
+        return;
+      }
+
+      fillBtn.disabled = true;
+      textarea.disabled = true;
+      statusEl.removeClass("bpm-hidden");
+      statusEl.className = "bpm-ai-status bpm-ai-status-loading";
+      statusEl.setText("Generating...");
+
+      try {
+        const result = await fillFormWithAI(
+          resolved.apiKey,
+          resolved.model,
+          resolved.provider,
+          this.aiPromptText,
+        );
+        this.applyAIResult(result);
+        statusEl.className = "bpm-ai-status bpm-ai-status-success";
+        statusEl.setText("Form filled successfully. Review the fields below.");
+      } catch (error) {
+        statusEl.className = "bpm-ai-status bpm-ai-status-error";
+        statusEl.setText(
+          error instanceof AIFormFillerError
+            ? error.message
+            : "An unexpected error occurred.",
+        );
+      } finally {
+        fillBtn.disabled = false;
+        textarea.disabled = false;
+      }
+    };
+
+    fillBtn.addEventListener("click", () => void runAIFill());
+
+    textarea.addEventListener("keydown", (e) => {
+      if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) {
+        e.preventDefault();
+        void runAIFill();
+      }
+    });
+  }
+
+  private applyAIResult(result: AIFormFillerResult): void {
+    this.folderPath = result.folderPath;
+    this.includeSubfolders = result.includeSubfolders;
+    this.filter = {
+      filenameJs: result.filenameFilter,
+      frontmatterJs: result.frontmatterFilter,
+      contentJs: result.contentFilter,
+    };
+
+    this.deleteKeys =
+      result.deleteProperties.length > 0
+        ? result.deleteProperties.map((dp) => ({
+            key: dp.key,
+            deleteMode: dp.deleteMode,
+            valuesToRemove:
+              dp.valuesToRemove.length > 0 ? dp.valuesToRemove : [""],
+          }))
+        : [createDefaultDeleteKey()];
+
+    this.setPairs =
+      result.setProperties.length > 0
+        ? result.setProperties.map((sp) => {
+            const pair = createDefaultSetPair();
+            pair.key = sp.key;
+            pair.valueType = sp.valueType;
+            pair.listMode = sp.listMode;
+
+            switch (sp.valueType) {
+              case "string":
+              case "date":
+              case "datetime":
+                pair.stringValue = sp.value;
+                break;
+              case "number":
+                pair.numberValue = sp.value;
+                break;
+              case "boolean":
+                pair.booleanValue = sp.value === "true";
+                break;
+              case "list":
+                try {
+                  const parsed = JSON.parse(sp.value) as string[];
+                  pair.listValues =
+                    Array.isArray(parsed) && parsed.length > 0
+                      ? parsed.map(String)
+                      : [""];
+                } catch {
+                  pair.listValues = [sp.value];
+                }
+                break;
+              case "object":
+                pair.objectValue = sp.value;
+                break;
+            }
+
+            return pair;
+          })
+        : [createDefaultSetPair()];
+
+    this.transformCode = result.transformCode;
+
+    this.analysisResult = null;
+    this.matchedFiles = [];
+
+    this.render();
   }
 
   private renderTabBar(container: HTMLElement): void {

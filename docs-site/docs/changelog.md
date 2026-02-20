@@ -8,7 +8,9 @@ All notable changes to Batch Properties Manipulator will be documented here.
 
 ---
 
-## 0.3.0 - 2026-02-19
+## 0.3.0 - 2026-02-20
+
+- **AI Assistant**: Describe what you want in plain English and the AI fills the batch operation form automatically — scope, filters, delete/set operations, and transforms. Supports Claude Sonnet 4.5, GPT-4o Mini, and GPT-4o. API keys are stored securely via Obsidian's SecretStorage. [Learn more →](./features/ai-assistant)
 
 - **Content filter**: Filter files by their text content using JavaScript expressions — `includes()`, `startsWith()`, `endsWith()`, `matches(/regex/)`, and the raw `content` variable are available directly. [Learn more →](./features/scope-and-filters#content-filter)
 

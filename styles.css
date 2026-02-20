@@ -599,6 +599,70 @@
 	z-index: var(--layer-notice);
 }
 
+/* AI Assistant section */
+.bpm-ai-section {
+	display: flex;
+	flex-direction: column;
+	gap: 8px;
+	padding: 10px 12px;
+	border: 1px solid var(--interactive-accent);
+	border-radius: 6px;
+	background: var(--background-secondary);
+}
+
+.bpm-ai-header {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+}
+
+.bpm-ai-label {
+	font-weight: 600;
+	font-size: 13px;
+	color: var(--text-accent);
+}
+
+.bpm-ai-input-row {
+	display: flex;
+	gap: 8px;
+	align-items: flex-start;
+}
+
+.bpm-ai-textarea {
+	flex: 1;
+	font-family: var(--font-interface);
+	font-size: 13px;
+	padding: 6px 8px;
+	border: 1px solid var(--background-modifier-border);
+	border-radius: 4px;
+	background: var(--background-primary);
+	color: var(--text-normal);
+	resize: vertical;
+}
+
+.bpm-ai-fill-btn {
+	white-space: nowrap;
+	align-self: stretch;
+}
+
+.bpm-ai-status {
+	font-size: 12px;
+	padding: 4px 8px;
+	border-radius: 4px;
+}
+
+.bpm-ai-status-loading {
+	color: var(--text-accent);
+}
+
+.bpm-ai-status-success {
+	color: var(--color-green);
+}
+
+.bpm-ai-status-error {
+	color: var(--text-error);
+}
+
 /* Progress modal */
 .bpm-progress-modal {
 	padding: 2rem;

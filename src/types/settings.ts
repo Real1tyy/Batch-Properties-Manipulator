@@ -20,6 +20,9 @@ export const BatchPropertiesManipulatorSettingsSchema = z.object({
     .min(1)
     .max(20)
     .default(SETTINGS_DEFAULTS.DELETION_CONCURRENCY),
+  openaiApiKeySecretName: z.string().default(""),
+  anthropicApiKeySecretName: z.string().default(""),
+  aiModel: z.string().default(SETTINGS_DEFAULTS.DEFAULT_MODEL),
 });
 
 export type BatchPropertiesManipulatorSettings = z.infer<

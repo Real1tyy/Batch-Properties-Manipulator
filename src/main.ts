@@ -2,6 +2,7 @@ import { Notice, Plugin } from "obsidian";
 import type { Subscription } from "rxjs";
 import { CommandManager } from "./core/commands/command-manager";
 import { HistoryStore } from "./core/history-store";
+import { SecretManager } from "./core/secret-manager";
 import { SettingsStore } from "./core/settings-store";
 import { MinimizedBatchModalManager } from "./core/minimized-modal-manager";
 import { PLUGIN_ID } from "./constants";
@@ -13,12 +14,15 @@ import { HistoryModal } from "./components/modals/history-modal";
 export default class BatchPropertiesManipulatorPlugin extends Plugin {
   commandManager!: CommandManager;
   historyStore!: HistoryStore;
+  secretManager!: SecretManager;
   settingsStore!: SettingsStore;
   private subscription: Subscription | null = null;
 
   async onload(): Promise<void> {
     this.settingsStore = new SettingsStore(this);
     await this.settingsStore.loadSettings();
+
+    this.secretManager = new SecretManager(this.app);
 
     const { historyLimit } = this.settingsStore.currentSettings;
     this.commandManager = new CommandManager(historyLimit);
@@ -34,6 +38,7 @@ export default class BatchPropertiesManipulatorPlugin extends Plugin {
       this.app,
       this.commandManager,
       this.historyStore,
+      this.secretManager,
       this.settingsStore,
     );
 
@@ -121,6 +126,7 @@ export default class BatchPropertiesManipulatorPlugin extends Plugin {
           "",
           this.commandManager,
           this.historyStore,
+          this.secretManager,
           this.settingsStore,
         ).open();
       },
@@ -136,6 +142,7 @@ export default class BatchPropertiesManipulatorPlugin extends Plugin {
               this.app,
               this.commandManager,
               this.historyStore,
+              this.secretManager,
               this.settingsStore,
             );
           }

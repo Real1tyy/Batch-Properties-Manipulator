@@ -1,5 +1,6 @@
 import { SettingsUIBuilder } from "@real1ty-obsidian-plugins";
-import { type App, PluginSettingTab, Setting } from "obsidian";
+import { type App, PluginSettingTab, SecretComponent, Setting } from "obsidian";
+import { AI_DEFAULTS } from "../constants";
 import type { SettingsStore } from "../core/settings-store";
 import type { BatchPropertiesManipulatorSettingsSchema } from "../types/settings";
 import type BatchPropertiesManipulatorPlugin from "../main";
@@ -24,9 +25,67 @@ export class BatchPropertiesManipulatorSettingsTab extends PluginSettingTab {
     const { containerEl } = this;
     containerEl.empty();
 
+    this.addAISettings(containerEl);
     this.addHistorySettings(containerEl);
     this.addConcurrencySettings(containerEl);
     this.addActions(containerEl);
+  }
+
+  private addAISettings(containerEl: HTMLElement): void {
+    new Setting(containerEl).setName("AI Assistant").setHeading();
+
+    new Setting(containerEl)
+      .setName("Anthropic API key")
+      .setDesc(
+        "Select an Anthropic API key from SecretStorage for Claude models. Secrets are stored securely by Obsidian.",
+      )
+      .addComponent((el) =>
+        new SecretComponent(this.app, el)
+          .setValue(
+            this.plugin.settingsStore.currentSettings.anthropicApiKeySecretName,
+          )
+          .onChange(async (value) => {
+            await this.plugin.settingsStore.updateProperty(
+              "anthropicApiKeySecretName",
+              value,
+            );
+          }),
+      );
+
+    new Setting(containerEl)
+      .setName("OpenAI API key")
+      .setDesc(
+        "Select an OpenAI API key from SecretStorage for GPT models. Secrets are stored securely by Obsidian.",
+      )
+      .addComponent((el) =>
+        new SecretComponent(this.app, el)
+          .setValue(
+            this.plugin.settingsStore.currentSettings.openaiApiKeySecretName,
+          )
+          .onChange(async (value) => {
+            await this.plugin.settingsStore.updateProperty(
+              "openaiApiKeySecretName",
+              value,
+            );
+          }),
+      );
+
+    new Setting(containerEl)
+      .setName("Model")
+      .setDesc(
+        "Which AI model to use for form filling. Requires the corresponding API key to be configured.",
+      )
+      .addDropdown((dropdown) => {
+        for (const [value, option] of Object.entries(
+          AI_DEFAULTS.MODEL_OPTIONS,
+        )) {
+          dropdown.addOption(value, option.label);
+        }
+        dropdown.setValue(this.plugin.settingsStore.currentSettings.aiModel);
+        dropdown.onChange(async (value) => {
+          await this.plugin.settingsStore.updateProperty("aiModel", value);
+        });
+      });
   }
 
   private addHistorySettings(containerEl: HTMLElement): void {

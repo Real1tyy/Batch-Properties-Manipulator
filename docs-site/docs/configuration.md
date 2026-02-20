@@ -6,6 +6,14 @@ sidebar_position: 8
 
 Access: Settings (`Ctrl/Cmd+,`) → **Batch Properties Manipulator**
 
+## AI Assistant
+
+**Anthropic API Key**: Select an Anthropic API key from Obsidian's SecretStorage for Claude models. Required for the [AI Assistant](./features/ai-assistant) feature when using a Claude model.
+
+**OpenAI API Key**: Select an OpenAI API key from Obsidian's SecretStorage for GPT models. Required when using a GPT model.
+
+**Model** (default: `Claude Sonnet 4.5`): Which AI model to use for form filling. The plugin automatically uses the corresponding API key based on the model's provider. Available models: Claude Sonnet 4.5, GPT-4o Mini, GPT-4o.
+
 ## History
 
 **History Limit** (default: `20`, range: 1–100): Maximum number of batch operations kept in the session undo history. Older entries are discarded when the limit is reached.

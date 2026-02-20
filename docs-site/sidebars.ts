@@ -23,6 +23,7 @@ const sidebars: SidebarsConfig = {
         "features/undo-redo",
         "features/history",
         "features/minimized-modal",
+        "features/ai-assistant",
       ],
     },
     "commands",
