@@ -11,7 +11,6 @@ import type {
 import { EMPTY_FILTER } from "../../types";
 import type { CommandManager } from "../../core/commands/command-manager";
 import type { HistoryStore } from "../../core/history-store";
-import type { SecretManager } from "../../core/secret-manager";
 import type { SettingsStore } from "../../core/settings-store";
 import { executeOperations, collectAndFilterFiles } from "../../core/executor";
 import { analyzeProperties } from "../../core/property-analyzer";
@@ -82,7 +81,6 @@ export class BatchOperationModal extends Modal {
   private folderPath: string;
   private commandManager: CommandManager;
   private historyStore: HistoryStore;
-  private secretManager: SecretManager;
   private settingsStore: SettingsStore;
 
   private mode: ModalMode = "properties";
@@ -110,14 +108,12 @@ export class BatchOperationModal extends Modal {
     folderPath: string,
     commandManager: CommandManager,
     historyStore: HistoryStore,
-    secretManager: SecretManager,
     settingsStore: SettingsStore,
   ) {
     super(app);
     this.folderPath = folderPath;
     this.commandManager = commandManager;
     this.historyStore = historyStore;
-    this.secretManager = secretManager;
     this.settingsStore = settingsStore;
   }
 
@@ -357,7 +353,7 @@ export class BatchOperationModal extends Modal {
 
     if (!secretName) return null;
 
-    const apiKey = this.secretManager.getSecret(secretName);
+    const apiKey = this.settingsStore.getSecret(secretName);
     if (!apiKey) return null;
 
     return { apiKey, model: modelInfo.model, provider: modelInfo.provider };

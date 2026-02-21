@@ -3,7 +3,6 @@ import type { App } from "obsidian";
 import type { FileFilter } from "../types";
 import type { CommandManager } from "./commands/command-manager";
 import type { HistoryStore } from "./history-store";
-import type { SecretManager } from "./secret-manager";
 import type { SettingsStore } from "./settings-store";
 import { BatchOperationModal } from "../components/modals/batch-operation-modal";
 
@@ -99,7 +98,6 @@ class MinimizedBatchModalManagerClass {
     app: App,
     commandManager: CommandManager,
     historyStore: HistoryStore,
-    secretManager: SecretManager,
     settingsStore: SettingsStore,
   ): void {
     const state = this.state;
@@ -114,7 +112,6 @@ class MinimizedBatchModalManagerClass {
       state.folderPath,
       commandManager,
       historyStore,
-      secretManager,
       settingsStore,
     );
     modal.setRestoreState(state);
