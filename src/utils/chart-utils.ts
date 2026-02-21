@@ -6,19 +6,29 @@ export interface ChartDataItem {
   color: string;
 }
 
+export interface BpmPieChartOptions {
+  maxLabels?: number;
+  legendPosition?: "right" | "bottom";
+  fontSize?: number;
+}
+
 export class BpmPieChartBuilder {
   private chart: Chart | null = null;
 
   constructor(
     private canvas: HTMLCanvasElement,
     private data: ChartDataItem[],
+    private options: BpmPieChartOptions = {},
   ) {}
 
   render(): Chart {
-    const labels = this.data.map((item) => item.label);
-    const values = this.data.map((item) => item.value);
-    const colors = this.data.map((item) => item.color);
-    const totalValue = values.reduce((sum, val) => sum + val, 0);
+    const { maxLabels, legendPosition = "right", fontSize = 12 } = this.options;
+
+    const limitedData = maxLabels ? this.data.slice(0, maxLabels) : this.data;
+    const labels = limitedData.map((item) => item.label);
+    const values = limitedData.map((item) => item.value);
+    const colors = limitedData.map((item) => item.color);
+    const totalValue = this.data.reduce((sum, item) => sum + item.value, 0);
 
     const existingChart = Chart.getChart(this.canvas);
     if (existingChart) {
@@ -46,15 +56,15 @@ export class BpmPieChartBuilder {
         },
         plugins: {
           legend: {
-            position: "right",
+            position: legendPosition,
             align: "start",
             maxWidth: 350,
             labels: {
-              font: { size: 12 },
-              padding: 6,
+              font: { size: fontSize },
+              padding: fontSize <= 12 ? 6 : 8,
               color: "#ffffff",
-              boxWidth: 10,
-              boxHeight: 10,
+              boxWidth: fontSize <= 12 ? 10 : 12,
+              boxHeight: fontSize <= 12 ? 10 : 12,
               generateLabels: (chart) => {
                 return (
                   chart.data.labels?.map((label, i) => {

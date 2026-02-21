@@ -10,6 +10,12 @@ All notable changes to Batch Properties Manipulator will be documented here.
 
 ## 0.3.0 - 2026-02-21
 
+- **Improved chart colors**: The pie chart now uses a curated palette of 20 visually distinct colors instead of basic sequential hues, providing much better variety and readability. [Learn more →](./configuration#properties)
+
+- **Collapsible properties table**: The properties table in the Statistics tab can now be collapsed and expanded, matching the existing chart toggle behavior. [Learn more →](./configuration#properties)
+
+- **Expandable chart**: Click the "Expand" button next to the pie chart to open it in a full-size modal for a better view of property distribution. [Learn more →](./configuration#properties)
+
 - **Tabbed settings**: Settings are now organized into **General** and **Statistics** tabs with a navigation bar. The properties overview and pie chart have moved to the Statistics tab and load automatically when you navigate there — no more clicking "Load". [Learn more →](./configuration)
 
 - **Form undo/redo**: Undo and redo form-level changes inside the batch operations modal. Snapshots are captured before structural actions like AI fill, Clear, adding/removing rows, and type changes. Use `Ctrl+Z` / `Cmd+Z` to undo and `Ctrl+Shift+Z` / `Cmd+Shift+Z` to redo, or click the ↩/↪ buttons in the header. History survives minimize/restore and resets when a new modal opens. [Learn more →](./features/undo-redo#form-undo--redo)

@@ -39,8 +39,8 @@ Settings are split into two tabs, selectable via the navigation bar at the top:
 **Vault property overview**: Navigating to the Statistics tab automatically scans all markdown files in your vault and displays a summary of every frontmatter property. The results include:
 
 - A summary line showing the total number of properties and files
-- A table listing each property name, how many files contain it, and whether all files share the same value
-- A pie chart showing the distribution of properties by file count (toggle visibility with the Show/Hide button)
+- A collapsible table listing each property name, how many files contain it, and whether all files share the same value (toggle visibility with the Show/Hide button)
+- A collapsible pie chart showing the distribution of properties by file count, using a curated palette of visually distinct colors (toggle visibility with the Show/Hide button). Click "Expand" to open the chart in a full-size modal
 
 This gives you an at-a-glance view of all properties without opening the batch operations modal.
 

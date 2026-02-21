@@ -722,6 +722,26 @@
 	background: var(--background-modifier-hover);
 }
 
+.bpm-settings-chart-buttons {
+	display: flex;
+	gap: 6px;
+}
+
+/* Expanded chart modal */
+.modal:has(.bpm-chart-modal) {
+	max-width: 900px;
+	width: 90vw;
+}
+
+.bpm-chart-modal {
+	padding: 20px;
+}
+
+.bpm-chart-modal-content {
+	height: 75vh;
+	min-height: 500px;
+}
+
 /* Progress modal */
 .bpm-progress-modal {
 	padding: 2rem;
