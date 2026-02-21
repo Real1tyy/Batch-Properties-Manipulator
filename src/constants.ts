@@ -1,3 +1,5 @@
+import type { ValueType } from "./types/operations";
+
 export const PLUGIN_ID = "batch-properties-manipulator";
 
 export const COMMAND_IDS = {
@@ -37,6 +39,16 @@ export const AI_DEFAULTS = {
     "gpt-5-nano": { label: "GPT-5 Nano (ultra cheap)", provider: "openai" },
   } as Record<string, AIModelOption>,
 } as const;
+
+export const VALUE_TYPES: Array<{ value: ValueType; label: string }> = [
+  { value: "string", label: "String" },
+  { value: "number", label: "Number" },
+  { value: "boolean", label: "Boolean" },
+  { value: "list", label: "List" },
+  { value: "date", label: "Date" },
+  { value: "datetime", label: "Datetime" },
+  { value: "object", label: "Object (JSON)" },
+];
 
 export const SETTINGS_DEFAULTS = {
   HISTORY_LIMIT: 20,

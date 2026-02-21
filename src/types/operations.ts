@@ -68,3 +68,18 @@ export interface ReorderRun extends BaseRun {
 }
 
 export type HistoryRun = OperationRun | FileDeleteRun | ReorderRun;
+
+export type PropertyDeleteAction = Omit<DeleteOp, "key">;
+
+export interface PropertySetAction {
+  type: "set";
+  valueType: ValueType;
+  stringValue: string;
+  numberValue: string;
+  booleanValue: boolean;
+  listValues: string[];
+  listMode: ListMode;
+  objectValue: string;
+}
+
+export type PropertyAction = PropertyDeleteAction | PropertySetAction;

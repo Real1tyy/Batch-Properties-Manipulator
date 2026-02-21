@@ -4,33 +4,44 @@ sidebar_position: 4
 
 # Edit Properties
 
-The **Edit Properties** tab provides three operation types for modifying frontmatter across matched files. All three run in a fixed order: **Delete** → **Set/Add** → **Transform**.
+The **Edit Properties** tab provides three ways to modify frontmatter across matched files. Operations execute in a fixed order: **Delete** → **Set** → **Transform**.
 
-Each section is collapsible and starts collapsed. Expand the sections you need.
+## Analyze First
 
-## Delete Properties
+Before modifying properties, set your scope and filters, then click the prominent **Analyze** button to scan matched files. The analysis table shows every property found, how many files contain it, and whether its value is shared or varies.
 
-Remove frontmatter keys from matched files.
+## Interactive Property Actions
 
-Click **Add** to add a delete entry. Each entry has:
+Once the analysis table is populated, right-click any property row to open a context menu with the following options:
 
-- **Property name** — the frontmatter key to target
-- **Delete mode** — choose between two modes:
+| Action              | What it does                                                                                                      |
+| ------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| **Delete property** | Marks the property for deletion. The row shows strikethrough styling and the Action column displays "Delete".     |
+| **Set value...**    | Opens a modal where you choose a value type and enter a value. The Action column displays a preview of the value. |
+| **Clear action**    | Removes any pending action from the property (only shown if an action is set).                                    |
 
-| Mode                    | Behavior                                                                                                              |
-| ----------------------- | --------------------------------------------------------------------------------------------------------------------- |
-| Delete property         | Removes the key entirely from frontmatter                                                                             |
-| Remove values from list | Removes specific values from a list property without deleting the key. If the list becomes empty, the key is deleted. |
+The **Action** column in the table shows the current state of each property:
 
-When using "Remove values from list" mode, a dynamic list of value inputs appears where you specify which items to remove from the list.
+- **—** — no action pending
+- **Delete** — property will be removed (row is dimmed with strikethrough)
+- **Set: value** — property will be set to the displayed value
 
-You can add multiple delete entries to remove several properties in one batch.
+You can change an action at any time by right-clicking again. All actions support undo/redo.
 
-## Set / Add Properties
+### Set Value Modal
 
-Add new properties or overwrite existing ones with a fixed value.
+When you choose "Set value..." from the context menu, a modal opens with:
 
-Click **Add** to add a key-value pair. Each entry has:
+- **Type dropdown** — String, Number, Boolean, List, Date, Datetime, or Object (JSON)
+- **Value input** — changes based on the selected type (text input, number input, checkbox, list editor, date picker, or JSON textarea)
+
+If you previously set a value for that property, the modal pre-populates with the existing values.
+
+## Add New Properties
+
+The **Add New Properties** section is for properties that don't appear in the analysis table — i.e., properties you want to create on files that don't have them yet.
+
+Click **+ Add pair** to add an entry. Each entry has:
 
 - **Key** — the frontmatter property name
 - **Value type** — determines the input control and how the value is stored:
@@ -45,7 +56,7 @@ Click **Add** to add a key-value pair. Each entry has:
 | Datetime      | Datetime picker   | Stored in `YYYY-MM-DDTHH:mm` format                                                  |
 | Object (JSON) | Textarea          | Must be valid JSON. Invalid JSON shows a notice and skips that pair.                 |
 
-You can add multiple set entries to write several properties in one batch.
+To modify existing properties, right-click them in the analysis table above instead.
 
 ## JavaScript Transform
 
@@ -93,8 +104,8 @@ return properties;
 
 When multiple operation types are used together, they always execute in this order:
 
-1. **Delete** — properties are removed first
-2. **Set/Add** — new values are written
+1. **Delete** — properties marked for deletion in the analysis table are removed first
+2. **Set** — values set via the analysis table and new properties from the Add section are written
 3. **Transform** — JavaScript runs on the result of steps 1 and 2
 
 This means a transform can reference properties that were just set, and will not see properties that were deleted.

@@ -10,6 +10,10 @@ All notable changes to Batch Properties Manipulator will be documented here.
 
 ## 0.3.0 - 2026-02-21
 
+- **Interactive property actions**: Right-click any property in the analysis table to delete it, set a value, or clear an action — no more retyping property names. A new "Action" column shows the pending action for each property with visual feedback (strikethrough for deletes, value preview for sets). The separate "Delete Properties" section has been removed; all property modifications now happen inline. The "Set / Add Properties" section has been renamed to "Add New Properties" for properties not yet in the analysis. [Learn more →](./features/edit-properties)
+
+- **Prominent Analyze button**: The Analyze button is now always visible between the Filter section and the analysis panel, instead of being buried inside the collapsible Filter section. [Learn more →](./features/edit-properties)
+
 - **Property ordering**: A new "Order Properties" tab lets you reorder frontmatter keys across files in bulk. Analyze matched files to see the aggregated property order, rearrange with drag-and-drop or arrow buttons (including move-to-top/bottom), preview the impact, and apply — values stay unchanged, only key order is updated. Fully undoable. [Learn more →](./features/property-ordering)
 
 - **AI Assistant in all tabs**: The AI Assistant now appears in the Delete Files and Order Properties tabs as well. In these modes it fills only the scope and filters (not operations), so you can describe which files to target in plain English. [Learn more →](./features/ai-assistant)

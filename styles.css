@@ -984,6 +984,55 @@
 	cursor: default;
 }
 
+/* Prominent Analyze button */
+.bpm-analyze-btn-wrapper {
+	display: flex;
+	justify-content: center;
+	padding: 8px 0;
+}
+
+.bpm-btn-analyze-prominent {
+	padding: 8px 24px;
+	font-size: 14px;
+	font-weight: 600;
+}
+
+/* Action column */
+.bpm-prop-action {
+	white-space: nowrap;
+	min-width: 80px;
+}
+
+.bpm-prop-action-none {
+	color: var(--text-faint);
+}
+
+.bpm-prop-action-delete {
+	color: var(--text-error);
+	font-weight: 600;
+}
+
+.bpm-prop-action-set {
+	color: var(--text-accent);
+	font-family: var(--font-monospace);
+	font-size: 11px;
+}
+
+/* Strikethrough for deleted rows */
+.bpm-prop-row-delete .bpm-prop-key {
+	text-decoration: line-through;
+	color: var(--text-muted);
+}
+
+.bpm-prop-row-delete td {
+	opacity: 0.5;
+}
+
+/* Context menu hint */
+.bpm-prop-table tbody tr {
+	cursor: context-menu;
+}
+
 /* Progress modal */
 .bpm-progress-modal {
 	padding: 2rem;

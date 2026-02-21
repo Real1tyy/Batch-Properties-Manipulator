@@ -1,6 +1,6 @@
 import { Notice } from "obsidian";
 import type { App } from "obsidian";
-import type { FileFilter } from "../types";
+import type { FileFilter, PropertyAction, PropertySetAction } from "../types";
 import type { CommandManager } from "@real1ty-obsidian-plugins";
 import type { HistoryStore } from "./history-store";
 import type { SettingsStore } from "./settings-store";
@@ -13,21 +13,13 @@ export interface MinimizedBatchModalState {
   folderPath: string;
   includeSubfolders: boolean;
   filter: FileFilter;
-  deleteKeys: Array<{
+  deleteKeys?: Array<{
     key: string;
     deleteMode: string;
     valuesToRemove: string[];
   }>;
-  setPairs: Array<{
-    key: string;
-    valueType: string;
-    stringValue: string;
-    numberValue: string;
-    booleanValue: boolean;
-    listValues: string[];
-    listMode: string;
-    objectValue: string;
-  }>;
+  propertyActions?: Array<{ key: string; action: PropertyAction }>;
+  setPairs: Array<Omit<PropertySetAction, "type"> & { key: string }>;
   transformCode: string;
 }
 

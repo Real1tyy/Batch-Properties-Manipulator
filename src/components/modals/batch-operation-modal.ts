@@ -1,4 +1,4 @@
-import { Modal, Notice, Platform } from "obsidian";
+import { Menu, Modal, Notice, Platform } from "obsidian";
 import type { App, TFile } from "obsidian";
 import type {
   Operation,
@@ -7,6 +7,8 @@ import type {
   ValueType,
   ListMode,
   DeleteMode,
+  PropertyAction,
+  PropertySetAction,
 } from "../../types";
 import { EMPTY_FILTER } from "../../types";
 import type { CommandManager } from "@real1ty-obsidian-plugins";
@@ -37,38 +39,14 @@ import type {
   AIScopeResult,
   AIFillProgress,
 } from "../../core/ai-form-filler";
-import { AI_DEFAULTS, PLUGIN_ID } from "../../constants";
+import { AI_DEFAULTS, PLUGIN_ID, VALUE_TYPES } from "../../constants";
 import { DiffModal } from "./diff-modal";
 import { ProgressModal } from "./progress-modal";
+import { SetPropertyModal } from "./set-property-modal";
 
 type ModalMode = "properties" | "deleteFiles" | "orderProperties";
 
-interface SetPairState {
-  key: string;
-  valueType: ValueType;
-  stringValue: string;
-  numberValue: string;
-  booleanValue: boolean;
-  listValues: string[];
-  listMode: ListMode;
-  objectValue: string;
-}
-
-interface DeleteKeyState {
-  key: string;
-  deleteMode: DeleteMode;
-  valuesToRemove: string[];
-}
-
-const VALUE_TYPES: Array<{ value: ValueType; label: string }> = [
-  { value: "string", label: "String" },
-  { value: "number", label: "Number" },
-  { value: "boolean", label: "Boolean" },
-  { value: "list", label: "List" },
-  { value: "date", label: "Date" },
-  { value: "datetime", label: "Datetime" },
-  { value: "object", label: "Object (JSON)" },
-];
+type SetPairState = Omit<PropertySetAction, "type"> & { key: string };
 
 function createDefaultSetPair(): SetPairState {
   return {
@@ -83,10 +61,6 @@ function createDefaultSetPair(): SetPairState {
   };
 }
 
-function createDefaultDeleteKey(): DeleteKeyState {
-  return { key: "", deleteMode: "property", valuesToRemove: [""] };
-}
-
 export class BatchOperationModal extends Modal {
   private folderPath: string;
   private commandManager: CommandManager;
@@ -97,12 +71,13 @@ export class BatchOperationModal extends Modal {
   private includeSubfolders = true;
   private filter: FileFilter = { ...EMPTY_FILTER };
 
-  private deleteKeys: DeleteKeyState[] = [createDefaultDeleteKey()];
+  private propertyActions = new Map<string, PropertyAction>();
   private setPairs: SetPairState[] = [createDefaultSetPair()];
   private transformCode = "";
 
   private analysisResult: AnalysisResult | null = null;
   private analysisPanelEl: HTMLElement | null = null;
+  private propertiesTbodyEl: HTMLElement | null = null;
 
   private matchedFiles: TFile[] = [];
   private deleteConfirmActive = false;
@@ -222,7 +197,7 @@ export class BatchOperationModal extends Modal {
     this.folderPath = "";
     this.includeSubfolders = true;
     this.filter = { ...EMPTY_FILTER };
-    this.deleteKeys = [createDefaultDeleteKey()];
+    this.propertyActions.clear();
     this.setPairs = [createDefaultSetPair()];
     this.transformCode = "";
     this.analysisResult = null;
@@ -241,26 +216,20 @@ export class BatchOperationModal extends Modal {
   }
 
   private extractState(): MinimizedBatchModalState {
+    const propertyActions = [...this.propertyActions.entries()].map(
+      ([key, action]) => ({
+        key,
+        action: structuredClone(action),
+      }),
+    );
+
     return {
       mode: this.mode,
       folderPath: this.folderPath,
       includeSubfolders: this.includeSubfolders,
       filter: { ...this.filter },
-      deleteKeys: this.deleteKeys.map((dk) => ({
-        key: dk.key,
-        deleteMode: dk.deleteMode,
-        valuesToRemove: [...dk.valuesToRemove],
-      })),
-      setPairs: this.setPairs.map((sp) => ({
-        key: sp.key,
-        valueType: sp.valueType,
-        stringValue: sp.stringValue,
-        numberValue: sp.numberValue,
-        booleanValue: sp.booleanValue,
-        listValues: [...sp.listValues],
-        listMode: sp.listMode,
-        objectValue: sp.objectValue,
-      })),
+      propertyActions,
+      setPairs: this.setPairs.map((sp) => structuredClone(sp)),
       transformCode: this.transformCode,
     };
   }
@@ -270,21 +239,26 @@ export class BatchOperationModal extends Modal {
     this.folderPath = state.folderPath;
     this.includeSubfolders = state.includeSubfolders;
     this.filter = { ...state.filter };
-    this.deleteKeys = state.deleteKeys.map((dk) => ({
-      key: dk.key,
-      deleteMode: dk.deleteMode as DeleteMode,
-      valuesToRemove: [...dk.valuesToRemove],
-    }));
-    this.setPairs = state.setPairs.map((sp) => ({
-      key: sp.key,
-      valueType: sp.valueType as ValueType,
-      stringValue: sp.stringValue,
-      numberValue: sp.numberValue,
-      booleanValue: sp.booleanValue,
-      listValues: [...sp.listValues],
-      listMode: sp.listMode as ListMode,
-      objectValue: sp.objectValue,
-    }));
+
+    this.propertyActions.clear();
+    if (state.propertyActions) {
+      for (const entry of state.propertyActions) {
+        this.propertyActions.set(entry.key, structuredClone(entry.action));
+      }
+    } else if (state.deleteKeys) {
+      // Backward compat: migrate old deleteKeys to propertyActions
+      for (const dk of state.deleteKeys) {
+        if (dk.key.trim()) {
+          this.propertyActions.set(dk.key, {
+            type: "delete",
+            deleteMode: dk.deleteMode as DeleteMode,
+            valuesToRemove: [...dk.valuesToRemove],
+          });
+        }
+      }
+    }
+
+    this.setPairs = state.setPairs.map((sp) => structuredClone(sp));
     this.transformCode = state.transformCode;
   }
 
@@ -321,12 +295,12 @@ export class BatchOperationModal extends Modal {
     this.renderTabBar(contentEl);
     this.renderScopeSection(contentEl);
     this.renderFilterSection(contentEl);
+    this.renderAnalyzeButton(contentEl);
     this.analysisPanelEl = contentEl.createDiv({ cls: "bpm-analysis-panel" });
     this.renderAnalysisPanel();
 
     if (this.mode === "properties") {
-      this.renderDeleteSection(contentEl);
-      this.renderSetSection(contentEl);
+      this.renderAddPropertiesSection(contentEl);
       this.renderTransformSection(contentEl);
       this.renderActions(contentEl);
     } else if (this.mode === "orderProperties") {
@@ -573,16 +547,19 @@ export class BatchOperationModal extends Modal {
       contentJs: result.contentFilter,
     };
 
-    this.deleteKeys =
-      result.deleteProperties.length > 0
-        ? result.deleteProperties.map((dp) => ({
-            key: dp.key,
-            deleteMode: dp.deleteMode,
-            valuesToRemove:
-              dp.valuesToRemove.length > 0 ? dp.valuesToRemove : [""],
-          }))
-        : [createDefaultDeleteKey()];
+    // AI delete results → populate propertyActions
+    this.propertyActions.clear();
+    for (const dp of result.deleteProperties) {
+      if (dp.key.trim()) {
+        this.propertyActions.set(dp.key, {
+          type: "delete",
+          deleteMode: dp.deleteMode,
+          valuesToRemove: dp.valuesToRemove.length > 0 ? dp.valuesToRemove : [],
+        });
+      }
+    }
 
+    // AI set results → populate setPairs (will be auto-migrated after analysis)
     this.setPairs =
       result.setProperties.length > 0
         ? result.setProperties.map((sp) => {
@@ -801,13 +778,16 @@ export class BatchOperationModal extends Modal {
         this.filter.contentJs = contentTextarea.value;
         this.clearAnalysis();
       });
-
-      const analyzeBtn = body.createEl("button", {
-        text: "Analyze",
-        cls: "bpm-btn bpm-btn-analyze",
-      });
-      analyzeBtn.addEventListener("click", () => void this.runAnalysis());
     });
+  }
+
+  private renderAnalyzeButton(container: HTMLElement): void {
+    const wrapper = container.createDiv({ cls: "bpm-analyze-btn-wrapper" });
+    const analyzeBtn = wrapper.createEl("button", {
+      text: "Analyze",
+      cls: "bpm-btn bpm-btn-cta bpm-btn-analyze-prominent",
+    });
+    analyzeBtn.addEventListener("click", () => void this.runAnalysis());
   }
 
   private async runAnalysis(): Promise<void> {
@@ -822,9 +802,52 @@ export class BatchOperationModal extends Modal {
       this.orderFiles = orderResult.matchedFiles;
     }
 
+    // Properties mode post-analysis maintenance
+    if (this.analysisResult && this.mode === "properties") {
+      const analyzedKeys = new Set(
+        this.analysisResult.properties.map((p) => p.key),
+      );
+
+      // Prune property actions for keys that no longer appear in analysis
+      for (const key of this.propertyActions.keys()) {
+        if (!analyzedKeys.has(key)) {
+          this.propertyActions.delete(key);
+        }
+      }
+
+      // Auto-migrate: setPairs whose key matches an analyzed property → propertyActions
+      const remaining: SetPairState[] = [];
+      for (const pair of this.setPairs) {
+        if (
+          pair.key.trim() &&
+          analyzedKeys.has(pair.key.trim()) &&
+          !this.propertyActions.has(pair.key.trim())
+        ) {
+          this.propertyActions.set(pair.key.trim(), {
+            type: "set",
+            valueType: pair.valueType,
+            stringValue: pair.stringValue,
+            numberValue: pair.numberValue,
+            booleanValue: pair.booleanValue,
+            listValues: [...pair.listValues],
+            listMode: pair.listMode,
+            objectValue: pair.objectValue,
+          });
+        } else {
+          remaining.push(pair);
+        }
+      }
+      if (remaining.length === 0) remaining.push(createDefaultSetPair());
+      this.setPairs = remaining;
+    }
+
     this.renderAnalysisPanel();
 
-    if (this.mode === "deleteFiles" || this.mode === "orderProperties") {
+    if (
+      this.mode === "deleteFiles" ||
+      this.mode === "orderProperties" ||
+      this.mode === "properties"
+    ) {
       this.render();
     }
   }
@@ -840,6 +863,7 @@ export class BatchOperationModal extends Modal {
   private renderAnalysisPanel(): void {
     if (!this.analysisPanelEl) return;
     this.analysisPanelEl.empty();
+    this.propertiesTbodyEl = null;
 
     if (!this.analysisResult) return;
 
@@ -887,59 +911,175 @@ export class BatchOperationModal extends Modal {
       return;
     }
 
+    const isPropertiesMode = this.mode === "properties";
+
     this.renderCollapsibleSection(
       container,
       `Properties (${result.properties.length})`,
       (body) => {
+        if (isPropertiesMode) {
+          body.createEl("p", {
+            cls: "bpm-hint",
+            text: "Right-click a property to delete it, set a value, or clear an action.",
+          });
+        }
+
         const table = body.createEl("table", { cls: "bpm-prop-table" });
         const thead = table.createEl("thead");
         const headerRow = thead.createEl("tr");
         headerRow.createEl("th", { text: "Property" });
         headerRow.createEl("th", { text: "Files" });
         headerRow.createEl("th", { text: "Value" });
-
-        const tbody = table.createEl("tbody");
-
-        for (const stat of result.properties) {
-          const row = tbody.createEl("tr");
-
-          const keyCell = row.createEl("td", {
-            cls: "bpm-prop-key bpm-copyable",
-          });
-          keyCell.setText(stat.key);
-          keyCell.addEventListener(
-            "click",
-            () => void this.copyToClipboard(stat.key),
-          );
-
-          row.createEl("td", {
-            text: `${stat.fileCount} / ${result.matchedFileCount}`,
-            cls: "bpm-prop-count",
-          });
-
-          const valueCell = row.createEl("td", { cls: "bpm-prop-value" });
-          if (stat.hasSharedValue) {
-            const display =
-              stat.sharedValue === null || stat.sharedValue === undefined
-                ? "(null)"
-                : typeof stat.sharedValue === "object"
-                  ? JSON.stringify(stat.sharedValue)
-                  : String(stat.sharedValue);
-            valueCell.setText(display);
-            valueCell.addClass("bpm-prop-shared");
-            valueCell.addClass("bpm-copyable");
-            valueCell.addEventListener(
-              "click",
-              () => void this.copyToClipboard(display),
-            );
-          } else {
-            valueCell.setText("(varies)");
-            valueCell.addClass("bpm-prop-varies");
-          }
+        if (isPropertiesMode) {
+          headerRow.createEl("th", { text: "Action" });
         }
+
+        this.propertiesTbodyEl = table.createEl("tbody");
+        this.renderPropertyRows();
       },
       true,
     );
+  }
+
+  private renderPropertyRows(): void {
+    if (!this.propertiesTbodyEl || !this.analysisResult) return;
+    const tbody = this.propertiesTbodyEl;
+    const result = this.analysisResult;
+    const isPropertiesMode = this.mode === "properties";
+
+    tbody.empty();
+
+    for (const stat of result.properties) {
+      const action = this.propertyActions.get(stat.key);
+      const row = tbody.createEl("tr");
+
+      if (isPropertiesMode && action?.type === "delete") {
+        row.addClass("bpm-prop-row-delete");
+      }
+
+      const keyCell = row.createEl("td", { cls: "bpm-prop-key bpm-copyable" });
+      keyCell.setText(stat.key);
+      keyCell.addEventListener(
+        "click",
+        () => void this.copyToClipboard(stat.key),
+      );
+
+      row.createEl("td", {
+        text: `${stat.fileCount} / ${result.matchedFileCount}`,
+        cls: "bpm-prop-count",
+      });
+
+      const valueCell = row.createEl("td", { cls: "bpm-prop-value" });
+      if (stat.hasSharedValue) {
+        const display =
+          stat.sharedValue === null || stat.sharedValue === undefined
+            ? "(null)"
+            : typeof stat.sharedValue === "object"
+              ? JSON.stringify(stat.sharedValue)
+              : String(stat.sharedValue);
+        valueCell.setText(display);
+        valueCell.addClass("bpm-prop-shared");
+        valueCell.addClass("bpm-copyable");
+        valueCell.addEventListener(
+          "click",
+          () => void this.copyToClipboard(display),
+        );
+      } else {
+        valueCell.setText("(varies)");
+        valueCell.addClass("bpm-prop-varies");
+      }
+
+      if (isPropertiesMode) {
+        const actionCell = row.createEl("td", { cls: "bpm-prop-action" });
+        if (!action) {
+          actionCell.setText("—");
+          actionCell.addClass("bpm-prop-action-none");
+        } else if (action.type === "delete") {
+          actionCell.setText("Delete");
+          actionCell.addClass("bpm-prop-action-delete");
+        } else {
+          actionCell.setText(`Set: ${this.formatSetActionPreview(action)}`);
+          actionCell.addClass("bpm-prop-action-set");
+        }
+
+        row.addEventListener("contextmenu", (e) => {
+          e.preventDefault();
+          this.showPropertyContextMenu(e, stat.key);
+        });
+      }
+    }
+  }
+
+  private formatSetActionPreview(
+    action: PropertyAction & { type: "set" },
+  ): string {
+    switch (action.valueType) {
+      case "string":
+      case "date":
+      case "datetime":
+        return action.stringValue || '""';
+      case "number":
+        return action.numberValue || "0";
+      case "boolean":
+        return String(action.booleanValue);
+      case "list": {
+        const items = action.listValues.filter((v) => v.trim() !== "");
+        return `[${items.length} item${items.length === 1 ? "" : "s"}]`;
+      }
+      case "object":
+        return action.objectValue ? "{ ... }" : "{}";
+    }
+  }
+
+  private showPropertyContextMenu(event: MouseEvent, key: string): void {
+    const menu = new Menu();
+    const currentAction = this.propertyActions.get(key);
+
+    menu.addItem((item) => {
+      item
+        .setTitle("Delete property")
+        .setIcon("trash-2")
+        .onClick(() => {
+          this.pushSnapshot();
+          this.propertyActions.set(key, {
+            type: "delete",
+            deleteMode: "property",
+            valuesToRemove: [],
+          });
+          this.renderPropertyRows();
+        });
+    });
+
+    menu.addItem((item) => {
+      item
+        .setTitle("Set value...")
+        .setIcon("pencil")
+        .onClick(() => {
+          const existingSet =
+            currentAction?.type === "set" ? currentAction : null;
+          new SetPropertyModal(this.app, key, existingSet, (action) => {
+            this.pushSnapshot();
+            this.propertyActions.set(key, action);
+            this.renderPropertyRows();
+          }).open();
+        });
+    });
+
+    if (currentAction) {
+      menu.addSeparator();
+      menu.addItem((item) => {
+        item
+          .setTitle("Clear action")
+          .setIcon("x")
+          .onClick(() => {
+            this.pushSnapshot();
+            this.propertyActions.delete(key);
+            this.renderPropertyRows();
+          });
+      });
+    }
+
+    menu.showAtMouseEvent(event);
   }
 
   private async copyToClipboard(text: string): Promise<void> {
@@ -1074,125 +1214,15 @@ export class BatchOperationModal extends Modal {
     }
   }
 
-  private renderDeleteSection(container: HTMLElement): void {
+  private renderAddPropertiesSection(container: HTMLElement): void {
     this.renderCollapsibleSection(
       container,
-      "Delete Properties",
+      "Add New Properties",
       (body) => {
-        const listEl = body.createDiv({ cls: "bpm-key-list" });
-
-        const render = () => {
-          listEl.empty();
-          this.deleteKeys.forEach((entry, index) => {
-            const row = listEl.createDiv({ cls: "bpm-delete-row" });
-
-            const topRow = row.createDiv({ cls: "bpm-row" });
-            const input = topRow.createEl("input", {
-              type: "text",
-              placeholder: "property name",
-            });
-            input.value = entry.key;
-            input.addEventListener("input", () => {
-              this.deleteKeys[index].key = input.value;
-            });
-
-            const modeSelect = topRow.createEl("select", {
-              cls: "bpm-delete-mode",
-            });
-            modeSelect.createEl("option", {
-              text: "Delete property",
-              value: "property",
-            });
-            modeSelect.createEl("option", {
-              text: "Remove values from list",
-              value: "values",
-            });
-            modeSelect.value = entry.deleteMode;
-
-            const removeBtn = topRow.createEl("button", {
-              text: "✕",
-              cls: "bpm-btn-icon",
-            });
-            removeBtn.addEventListener("click", () => {
-              this.pushSnapshot();
-              this.deleteKeys.splice(index, 1);
-              render();
-            });
-
-            const valuesContainer = row.createDiv({ cls: "bpm-list-editor" });
-            if (entry.deleteMode === "property")
-              valuesContainer.addClass("bpm-hidden");
-
-            const renderValues = () => {
-              valuesContainer.empty();
-              entry.valuesToRemove.forEach((val, vi) => {
-                const valRow = valuesContainer.createDiv({
-                  cls: "bpm-list-item",
-                });
-                const valInput = valRow.createEl("input", {
-                  type: "text",
-                  placeholder: "value to remove",
-                });
-                valInput.value = val;
-                valInput.addEventListener("input", () => {
-                  entry.valuesToRemove[vi] = valInput.value;
-                });
-                const valRemoveBtn = valRow.createEl("button", {
-                  text: "✕",
-                  cls: "bpm-btn-icon",
-                });
-                valRemoveBtn.addEventListener("click", () => {
-                  entry.valuesToRemove.splice(vi, 1);
-                  if (entry.valuesToRemove.length === 0)
-                    entry.valuesToRemove.push("");
-                  renderValues();
-                });
-              });
-              const addValBtn = valuesContainer.createEl("button", {
-                text: "+ Add value",
-                cls: "bpm-btn bpm-btn-add",
-              });
-              addValBtn.addEventListener("click", () => {
-                entry.valuesToRemove.push("");
-                renderValues();
-              });
-            };
-
-            renderValues();
-
-            modeSelect.addEventListener("change", () => {
-              this.pushSnapshot();
-              this.deleteKeys[index].deleteMode =
-                modeSelect.value as DeleteMode;
-              valuesContainer.toggleClass(
-                "bpm-hidden",
-                modeSelect.value === "property",
-              );
-            });
-          });
-        };
-
-        render();
-
-        const addBtn = body.createEl("button", {
-          text: "+ Add property",
-          cls: "bpm-btn bpm-btn-add",
+        body.createEl("p", {
+          cls: "bpm-hint",
+          text: "Add properties that don't exist yet. To modify existing properties, right-click them in the analysis table above.",
         });
-        addBtn.addEventListener("click", () => {
-          this.pushSnapshot();
-          this.deleteKeys.push(createDefaultDeleteKey());
-          render();
-        });
-      },
-      true,
-    );
-  }
-
-  private renderSetSection(container: HTMLElement): void {
-    this.renderCollapsibleSection(
-      container,
-      "Set / Add Properties",
-      (body) => {
         const listEl = body.createDiv({ cls: "bpm-key-list" });
 
         const render = () => {
@@ -1733,18 +1763,32 @@ export class BatchOperationModal extends Modal {
   private buildOperations(): Operation[] {
     const ops: Operation[] = [];
 
-    for (const entry of this.deleteKeys) {
-      const trimmed = entry.key.trim();
-      if (trimmed) {
+    // 1. Property actions from the analysis table: deletes first, then sets
+    for (const [key, action] of this.propertyActions) {
+      if (action.type === "delete") {
         ops.push({
           type: "delete",
-          key: trimmed,
-          deleteMode: entry.deleteMode,
-          valuesToRemove: entry.valuesToRemove.filter((v) => v.trim() !== ""),
+          key,
+          deleteMode: action.deleteMode,
+          valuesToRemove: action.valuesToRemove.filter((v) => v.trim() !== ""),
+        });
+      }
+    }
+    for (const [key, action] of this.propertyActions) {
+      if (action.type === "set") {
+        const value = this.resolveSetActionValue(key, action);
+        if (value === undefined) continue;
+        ops.push({
+          type: "set",
+          key,
+          value,
+          valueType: action.valueType,
+          listMode: action.listMode,
         });
       }
     }
 
+    // 2. Add new properties section
     for (const pair of this.setPairs) {
       const trimmedKey = pair.key.trim();
       if (!trimmedKey) continue;
@@ -1789,6 +1833,31 @@ export class BatchOperationModal extends Modal {
     }
 
     return ops;
+  }
+
+  private resolveSetActionValue(
+    key: string,
+    action: PropertyAction & { type: "set" },
+  ): unknown {
+    switch (action.valueType) {
+      case "string":
+      case "date":
+      case "datetime":
+        return action.stringValue;
+      case "number":
+        return action.numberValue === "" ? 0 : Number(action.numberValue);
+      case "boolean":
+        return action.booleanValue;
+      case "list":
+        return action.listValues.filter((v) => v.trim() !== "");
+      case "object":
+        try {
+          return JSON.parse(action.objectValue);
+        } catch {
+          new Notice(`Invalid JSON for property "${key}". Skipping.`);
+          return undefined;
+        }
+    }
   }
 
   private async runPreview(): Promise<void> {
