@@ -12,7 +12,7 @@ The **Directory** field at the top of the modal sets the folder scope.
 
 | Scope               | How to set                                   | What it targets                            |
 | ------------------- | -------------------------------------------- | ------------------------------------------ |
-| Entire vault        | Leave directory blank                        | Every markdown file in your vault          |
+| Entire vault        | Leave directory blank or enter `/`           | Every markdown file in your vault          |
 | Single folder       | Type a vault-relative folder path            | Files directly in that folder              |
 | Folder + subfolders | Type a path and check **Include subfolders** | Files in the folder and all nested folders |
 

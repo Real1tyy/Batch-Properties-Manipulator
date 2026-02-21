@@ -10,6 +10,12 @@ All notable changes to Batch Properties Manipulator will be documented here.
 
 ## 0.3.0 - 2026-02-20
 
+- **Form undo/redo**: Undo and redo form-level changes inside the batch operations modal. Snapshots are captured before structural actions like AI fill, Clear, adding/removing rows, and type changes. Use `Ctrl+Z` / `Cmd+Z` to undo and `Ctrl+Shift+Z` / `Cmd+Shift+Z` to redo, or click the ↩/↪ buttons in the header. History survives minimize/restore and resets when a new modal opens. [Learn more →](./features/undo-redo#form-undo--redo)
+
+- **Properties overview**: View all vault-wide frontmatter properties, file counts, and a distribution pie chart directly in settings. [Learn more →](./configuration#properties)
+
+- **Slash scope fix**: Entering "/" in the directory field now correctly treats the scope as the entire vault. [Learn more →](./features/scope-and-filters#scope)
+
 - **AI Assistant**: Describe what you want in plain English and the AI fills the batch operation form automatically — scope, filters, delete/set operations, and transforms. Supports Claude Opus 4.6, Sonnet 4.6, Haiku 4.5, GPT-5.2, GPT-5.1, GPT-5 Mini, and GPT-5 Nano. API keys are stored securely via Obsidian's SecretStorage. [Learn more →](./features/ai-assistant)
 
 - **Multi-step AI form filling**: The AI assistant now uses a two-step process — it first identifies the target directory from your vault's actual folder structure, then analyzes the real properties in that directory before filling filters and operations. This produces much more accurate results since the AI sees real property names instead of guessing. [Learn more →](./features/ai-assistant#how-it-works)

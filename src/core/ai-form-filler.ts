@@ -445,38 +445,34 @@ function handleHTTPError(response: RequestUrlResponse, provider: string): void {
   }
 }
 
-// --- Main two-stage flow ---
+// --- Main flow ---
 
-export async function fillFormWithAI(
+async function resolveDirectory(
   app: App,
   apiKey: string,
   model: string,
   provider: AIProvider,
   userPrompt: string,
   currentFolderPath: string,
-  onProgress?: (progress: AIFillProgress) => void,
-): Promise<AIFormFillerResult> {
-  if (!userPrompt.trim()) {
-    throw new AIFormFillerError(
-      "Please enter a description of what you want to do.",
-    );
+  currentIncludeSubfolders: boolean,
+): Promise<Stage1Result> {
+  // Fast path: directory already set — skip the AI call entirely.
+  // The user opened the modal scoped to this folder; no need to ask the AI.
+  if (currentFolderPath.trim()) {
+    return {
+      folderPath: currentFolderPath,
+      includeSubfolders: currentIncludeSubfolders,
+    };
   }
 
-  // Stage 1: Identify target directory
-  onProgress?.({
-    stage: "directory",
-    message: "Identifying target directory...",
-  });
-
+  // Slow path: no directory set — ask the AI to identify one.
   const directoryTree = buildDirectoryTree(app);
-  const currentDirContext = currentFolderPath.trim()
-    ? `Currently selected directory: "${currentFolderPath}"`
-    : "Currently selected directory: (entire vault — no directory selected)";
+  const currentDirContext =
+    "Currently selected directory: (entire vault — no directory selected)";
   const stage1Prompt = `${userPrompt}\n\n---\n\n${currentDirContext}\n\n${directoryTree}`;
 
-  let stage1: Stage1Result;
   try {
-    const stage1Content = await callAI(
+    const content = await callAI(
       provider,
       apiKey,
       model,
@@ -485,7 +481,7 @@ export async function fillFormWithAI(
       "directory_identification",
       stage1Prompt,
     );
-    stage1 = JSON.parse(stage1Content) as Stage1Result;
+    return JSON.parse(content) as Stage1Result;
   } catch (error) {
     if (error instanceof AIFormFillerError) {
       throw new AIFormFillerError(
@@ -497,19 +493,52 @@ export async function fillFormWithAI(
       "Directory identification: Failed to parse AI response. Please try again.",
     );
   }
+}
 
-  // Stage 2: Analyze properties in the identified directory
+export async function fillFormWithAI(
+  app: App,
+  apiKey: string,
+  model: string,
+  provider: AIProvider,
+  userPrompt: string,
+  currentFolderPath: string,
+  currentIncludeSubfolders: boolean,
+  onProgress?: (progress: AIFillProgress) => void,
+): Promise<AIFormFillerResult> {
+  if (!userPrompt.trim()) {
+    throw new AIFormFillerError(
+      "Please enter a description of what you want to do.",
+    );
+  }
+
+  // Step 1: Resolve target directory (skips AI call when directory is already set)
+  onProgress?.({
+    stage: "directory",
+    message: "Identifying target directory...",
+  });
+
+  const directory = await resolveDirectory(
+    app,
+    apiKey,
+    model,
+    provider,
+    userPrompt,
+    currentFolderPath,
+    currentIncludeSubfolders,
+  );
+
+  // Step 2: Analyze properties in the target directory
   onProgress?.({ stage: "analysis", message: "Analyzing properties..." });
 
   const analysis = await analyzeProperties(app, {
-    scope: stage1.folderPath.trim() ? "folder" : "vault",
-    scopePath: stage1.folderPath,
-    includeSubfolders: stage1.includeSubfolders,
+    scope: directory.folderPath.trim() ? "folder" : "vault",
+    scopePath: directory.folderPath,
+    includeSubfolders: directory.includeSubfolders,
   });
 
   const propertyContext = formatPropertyAnalysis(analysis);
 
-  // Stage 3: Fill filters + operations with property context
+  // Step 3: Fill filters + operations (single AI call with real property context)
   onProgress?.({ stage: "operations", message: "Filling operations..." });
 
   const stage2SystemPrompt = buildStage2SystemPrompt(propertyContext);
@@ -543,8 +572,8 @@ export async function fillFormWithAI(
     >;
 
     return {
-      folderPath: stage1.folderPath,
-      includeSubfolders: stage1.includeSubfolders,
+      folderPath: directory.folderPath,
+      includeSubfolders: directory.includeSubfolders,
       ...stage2,
     };
   } catch {

@@ -103,6 +103,7 @@ export class BatchOperationModal extends Modal {
 
   private pendingRestoreState: MinimizedBatchModalState | null = null;
   private isClosingForReal = false;
+  private isUndoRedoRestore = false;
 
   constructor(
     app: App,
@@ -126,10 +127,25 @@ export class BatchOperationModal extends Modal {
 
   onOpen(): void {
     if (this.pendingRestoreState) {
+      this.pushSnapshot();
       this.restoreFromState(this.pendingRestoreState);
       this.pendingRestoreState = null;
     }
     this.render();
+
+    this.modalEl.addEventListener("keydown", (e: KeyboardEvent) => {
+      const mod = Platform.isMacOS ? e.metaKey : e.ctrlKey;
+      if (!mod || e.key.toLowerCase() !== "z") return;
+
+      e.preventDefault();
+      e.stopPropagation();
+
+      if (e.shiftKey) {
+        this.redoForm();
+      } else {
+        this.undoForm();
+      }
+    });
   }
 
   onClose(): void {
@@ -155,12 +171,29 @@ export class BatchOperationModal extends Modal {
 
     const controls = header.createDiv({ cls: "bpm-modal-header-controls" });
 
+    const undoBtn = controls.createEl("button", {
+      text: "↩",
+      cls: "bpm-btn bpm-btn-icon",
+      attr: { title: `Undo (${Platform.isMacOS ? "⌘" : "Ctrl"}+Z)` },
+    });
+    undoBtn.disabled = !MinimizedBatchModalManager.canUndo();
+    undoBtn.addEventListener("click", () => this.undoForm());
+
+    const redoBtn = controls.createEl("button", {
+      text: "↪",
+      cls: "bpm-btn bpm-btn-icon",
+      attr: { title: `Redo (${Platform.isMacOS ? "⌘" : "Ctrl"}+Shift+Z)` },
+    });
+    redoBtn.disabled = !MinimizedBatchModalManager.canRedo();
+    redoBtn.addEventListener("click", () => this.redoForm());
+
     const clearBtn = controls.createEl("button", {
       text: "Clear",
       cls: "bpm-btn",
       attr: { title: "Clear all input fields" },
     });
     clearBtn.addEventListener("click", () => {
+      this.pushSnapshot();
       this.clearAllFields();
       this.render();
     });
@@ -241,6 +274,28 @@ export class BatchOperationModal extends Modal {
       objectValue: sp.objectValue,
     }));
     this.transformCode = state.transformCode;
+  }
+
+  private pushSnapshot(): void {
+    MinimizedBatchModalManager.pushSnapshot(this.extractState());
+  }
+
+  private undoForm(): void {
+    const previous = MinimizedBatchModalManager.undo(this.extractState());
+    if (!previous) return;
+    this.isUndoRedoRestore = true;
+    this.restoreFromState(previous);
+    this.isUndoRedoRestore = false;
+    this.render();
+  }
+
+  private redoForm(): void {
+    const next = MinimizedBatchModalManager.redo(this.extractState());
+    if (!next) return;
+    this.isUndoRedoRestore = true;
+    this.restoreFromState(next);
+    this.isUndoRedoRestore = false;
+    this.render();
   }
 
   private render(): void {
@@ -390,8 +445,10 @@ export class BatchOperationModal extends Modal {
           resolved.provider,
           this.aiPromptText,
           this.folderPath,
+          this.includeSubfolders,
           onProgress,
         );
+        this.pushSnapshot();
         this.applyAIResult(result);
         await this.runAnalysis();
         statusEl.className = "bpm-ai-status bpm-ai-status-success";
@@ -542,7 +599,8 @@ export class BatchOperationModal extends Modal {
   }
 
   private get operationScope(): OperationScope {
-    return this.folderPath.trim() ? "folder" : "vault";
+    const trimmed = this.folderPath.trim();
+    return trimmed && trimmed !== "/" ? "folder" : "vault";
   }
 
   private renderScopeSection(container: HTMLElement): void {
@@ -557,7 +615,9 @@ export class BatchOperationModal extends Modal {
       dirInput.value = this.folderPath;
       dirInput.addEventListener("input", () => {
         this.folderPath = dirInput.value;
-        subfolderRow.style.display = this.folderPath.trim() ? "" : "none";
+        const isFolder =
+          this.folderPath.trim() !== "" && this.folderPath.trim() !== "/";
+        subfolderRow.style.display = isFolder ? "" : "none";
         this.clearAnalysis();
       });
 
@@ -565,7 +625,9 @@ export class BatchOperationModal extends Modal {
       subfolderRow.createEl("label", { text: "Include subfolders" });
       const checkbox = subfolderRow.createEl("input", { type: "checkbox" });
       checkbox.checked = this.includeSubfolders;
-      subfolderRow.style.display = this.folderPath.trim() ? "" : "none";
+      const isFolder =
+        this.folderPath.trim() !== "" && this.folderPath.trim() !== "/";
+      subfolderRow.style.display = isFolder ? "" : "none";
 
       checkbox.addEventListener("change", () => {
         this.includeSubfolders = checkbox.checked;
@@ -945,6 +1007,7 @@ export class BatchOperationModal extends Modal {
               cls: "bpm-btn-icon",
             });
             removeBtn.addEventListener("click", () => {
+              this.pushSnapshot();
               this.deleteKeys.splice(index, 1);
               render();
             });
@@ -991,6 +1054,7 @@ export class BatchOperationModal extends Modal {
             renderValues();
 
             modeSelect.addEventListener("change", () => {
+              this.pushSnapshot();
               this.deleteKeys[index].deleteMode =
                 modeSelect.value as DeleteMode;
               valuesContainer.toggleClass(
@@ -1008,6 +1072,7 @@ export class BatchOperationModal extends Modal {
           cls: "bpm-btn bpm-btn-add",
         });
         addBtn.addEventListener("click", () => {
+          this.pushSnapshot();
           this.deleteKeys.push(createDefaultDeleteKey());
           render();
         });
@@ -1054,6 +1119,7 @@ export class BatchOperationModal extends Modal {
               cls: "bpm-btn-icon",
             });
             removeBtn.addEventListener("click", () => {
+              this.pushSnapshot();
               this.setPairs.splice(index, 1);
               render();
             });
@@ -1068,6 +1134,7 @@ export class BatchOperationModal extends Modal {
             renderValueInput();
 
             typeSelect.addEventListener("change", () => {
+              this.pushSnapshot();
               this.setPairs[index].valueType = typeSelect.value as ValueType;
               renderValueInput();
             });
@@ -1081,6 +1148,7 @@ export class BatchOperationModal extends Modal {
           cls: "bpm-btn bpm-btn-add",
         });
         addBtn.addEventListener("click", () => {
+          this.pushSnapshot();
           this.setPairs.push(createDefaultSetPair());
           render();
         });

@@ -6,6 +6,16 @@ sidebar_position: 8
 
 Access: Settings (`Ctrl/Cmd+,`) → **Batch Properties Manipulator**
 
+## Properties
+
+**Vault property overview**: Click **Load** to scan all markdown files in your vault and display a summary of every frontmatter property. The results include:
+
+- A summary line showing the total number of properties and files
+- A table listing each property name, how many files contain it, and whether all files share the same value
+- A pie chart showing the distribution of properties by file count (toggle visibility with the Show/Hide button)
+
+This gives you an at-a-glance view of all properties without opening the batch operations modal.
+
 ## AI Assistant
 
 **Anthropic API Key**: Select an Anthropic API key from Obsidian's SecretStorage for Claude models. Required for the [AI Assistant](./features/ai-assistant) feature when using a Claude model.
