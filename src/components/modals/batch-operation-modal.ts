@@ -92,6 +92,11 @@ export class BatchOperationModal extends Modal {
   private isClosingForReal = false;
   private isUndoRedoRestore = false;
 
+  private collapsedSections = new Map<string, boolean>();
+  private debounceTimer: ReturnType<typeof setTimeout> | null = null;
+  private undoBtnEl: HTMLButtonElement | null = null;
+  private redoBtnEl: HTMLButtonElement | null = null;
+
   constructor(
     app: App,
     folderPath: string,
@@ -122,19 +127,23 @@ export class BatchOperationModal extends Modal {
       void this.runAnalysis();
     }
 
-    this.modalEl.addEventListener("keydown", (e: KeyboardEvent) => {
-      const mod = Platform.isMacOS ? e.metaKey : e.ctrlKey;
-      if (!mod || e.key.toLowerCase() !== "z") return;
+    this.modalEl.addEventListener(
+      "keydown",
+      (e: KeyboardEvent) => {
+        const mod = Platform.isMacOS ? e.metaKey : e.ctrlKey;
+        if (!mod || e.key.toLowerCase() !== "z") return;
 
-      e.preventDefault();
-      e.stopPropagation();
+        e.preventDefault();
+        e.stopPropagation();
 
-      if (e.shiftKey) {
-        this.redoForm();
-      } else {
-        this.undoForm();
-      }
-    });
+        if (e.shiftKey) {
+          this.redoForm();
+        } else {
+          this.undoForm();
+        }
+      },
+      true,
+    );
   }
 
   onClose(): void {
@@ -160,21 +169,21 @@ export class BatchOperationModal extends Modal {
 
     const controls = header.createDiv({ cls: "bpm-modal-header-controls" });
 
-    const undoBtn = controls.createEl("button", {
+    this.undoBtnEl = controls.createEl("button", {
       text: "↩",
       cls: "bpm-btn bpm-btn-icon",
       attr: { title: `Undo (${Platform.isMacOS ? "⌘" : "Ctrl"}+Z)` },
     });
-    undoBtn.disabled = !MinimizedBatchModalManager.canUndo();
-    undoBtn.addEventListener("click", () => this.undoForm());
+    this.undoBtnEl.disabled = !MinimizedBatchModalManager.canUndo();
+    this.undoBtnEl.addEventListener("click", () => this.undoForm());
 
-    const redoBtn = controls.createEl("button", {
+    this.redoBtnEl = controls.createEl("button", {
       text: "↪",
       cls: "bpm-btn bpm-btn-icon",
       attr: { title: `Redo (${Platform.isMacOS ? "⌘" : "Ctrl"}+Shift+Z)` },
     });
-    redoBtn.disabled = !MinimizedBatchModalManager.canRedo();
-    redoBtn.addEventListener("click", () => this.redoForm());
+    this.redoBtnEl.disabled = !MinimizedBatchModalManager.canRedo();
+    this.redoBtnEl.addEventListener("click", () => this.redoForm());
 
     const clearBtn = controls.createEl("button", {
       text: "Clear",
@@ -268,9 +277,34 @@ export class BatchOperationModal extends Modal {
 
   private pushSnapshot(): void {
     MinimizedBatchModalManager.pushSnapshot(this.extractState());
+    this.updateUndoRedoButtons();
+  }
+
+  private debouncedSnapshot(): void {
+    if (this.debounceTimer) clearTimeout(this.debounceTimer);
+    this.debounceTimer = setTimeout(() => {
+      this.debounceTimer = null;
+      this.pushSnapshot();
+    }, 500);
+  }
+
+  private flushDebouncedSnapshot(): void {
+    if (this.debounceTimer) {
+      clearTimeout(this.debounceTimer);
+      this.debounceTimer = null;
+      this.pushSnapshot();
+    }
+  }
+
+  private updateUndoRedoButtons(): void {
+    if (this.undoBtnEl)
+      this.undoBtnEl.disabled = !MinimizedBatchModalManager.canUndo();
+    if (this.redoBtnEl)
+      this.redoBtnEl.disabled = !MinimizedBatchModalManager.canRedo();
   }
 
   private undoForm(): void {
+    this.flushDebouncedSnapshot();
     const previous = MinimizedBatchModalManager.undo(this.extractState());
     if (!previous) return;
     this.isUndoRedoRestore = true;
@@ -280,6 +314,7 @@ export class BatchOperationModal extends Modal {
   }
 
   private redoForm(): void {
+    this.flushDebouncedSnapshot();
     const next = MinimizedBatchModalManager.redo(this.extractState());
     if (!next) return;
     this.isUndoRedoRestore = true;
@@ -414,6 +449,7 @@ export class BatchOperationModal extends Modal {
             this.selectedPromptIds.add(prompt.id);
             chip.addClass("bpm-prompt-chip-active");
           }
+          this.debouncedSnapshot();
         });
       }
     }
@@ -432,6 +468,7 @@ export class BatchOperationModal extends Modal {
     textarea.value = this.aiPromptText;
     textarea.addEventListener("input", () => {
       this.aiPromptText = textarea.value;
+      this.debouncedSnapshot();
     });
 
     const btnLabel = this.isScopeOnlyMode ? "Fill Filters" : "Fill Form";
@@ -657,22 +694,25 @@ export class BatchOperationModal extends Modal {
     renderBody: (body: HTMLElement) => void,
     startCollapsed = false,
   ): HTMLElement {
+    const collapsed = this.collapsedSections.get(label) ?? startCollapsed;
+
     const section = container.createDiv({ cls: "bpm-section" });
     const header = section.createDiv({ cls: "bpm-section-header" });
     const toggle = header.createSpan({
       cls: "bpm-toggle-icon",
-      text: startCollapsed ? "▶" : "▼",
+      text: collapsed ? "▶" : "▼",
     });
     header.createSpan({ text: label });
 
     const body = section.createDiv({ cls: "bpm-section-body" });
-    if (startCollapsed) body.addClass("bpm-hidden");
+    if (collapsed) body.addClass("bpm-hidden");
     renderBody(body);
 
     header.addEventListener("click", () => {
       const hidden = body.hasClass("bpm-hidden");
       body.toggleClass("bpm-hidden", !hidden);
       toggle.setText(hidden ? "▼" : "▶");
+      this.collapsedSections.set(label, !hidden);
     });
 
     return section;
@@ -710,6 +750,7 @@ export class BatchOperationModal extends Modal {
             this.folderPath.trim() !== "" && this.folderPath.trim() !== "/";
           subfolderRow.style.display = isFolder ? "" : "none";
           this.clearAnalysis();
+          this.debouncedSnapshot();
         });
 
         const subfolderRow = body.createDiv({ cls: "bpm-row" });
@@ -723,6 +764,7 @@ export class BatchOperationModal extends Modal {
         checkbox.addEventListener("change", () => {
           this.includeSubfolders = checkbox.checked;
           this.clearAnalysis();
+          this.debouncedSnapshot();
         });
       },
       this.hasScopePath,
@@ -758,6 +800,7 @@ export class BatchOperationModal extends Modal {
         filenameTextarea.addEventListener("input", () => {
           this.filter.filenameJs = filenameTextarea.value;
           this.clearAnalysis();
+          this.debouncedSnapshot();
         });
 
         // Frontmatter JS
@@ -778,6 +821,7 @@ export class BatchOperationModal extends Modal {
         fmTextarea.addEventListener("input", () => {
           this.filter.frontmatterJs = fmTextarea.value;
           this.clearAnalysis();
+          this.debouncedSnapshot();
         });
 
         // Content JS
@@ -798,6 +842,7 @@ export class BatchOperationModal extends Modal {
         contentTextarea.addEventListener("input", () => {
           this.filter.contentJs = contentTextarea.value;
           this.clearAnalysis();
+          this.debouncedSnapshot();
         });
       },
       true,
@@ -1261,6 +1306,7 @@ export class BatchOperationModal extends Modal {
             keyInput.value = pair.key;
             keyInput.addEventListener("input", () => {
               this.setPairs[index].key = keyInput.value;
+              this.debouncedSnapshot();
             });
 
             const typeSelect = topRow.createEl("select", {
@@ -1331,6 +1377,7 @@ export class BatchOperationModal extends Modal {
         input.value = pair.stringValue;
         input.addEventListener("input", () => {
           this.setPairs[index].stringValue = input.value;
+          this.debouncedSnapshot();
         });
         break;
       }
@@ -1342,6 +1389,7 @@ export class BatchOperationModal extends Modal {
         input.value = pair.numberValue;
         input.addEventListener("input", () => {
           this.setPairs[index].numberValue = input.value;
+          this.debouncedSnapshot();
         });
         break;
       }
@@ -1357,6 +1405,7 @@ export class BatchOperationModal extends Modal {
           wrapper
             .querySelector("label")!
             .setText(checkbox.checked ? "true" : "false");
+          this.debouncedSnapshot();
         });
         break;
       }
@@ -1369,6 +1418,7 @@ export class BatchOperationModal extends Modal {
         modeSelect.value = pair.listMode;
         modeSelect.addEventListener("change", () => {
           this.setPairs[index].listMode = modeSelect.value as ListMode;
+          this.debouncedSnapshot();
         });
 
         const listEditor = container.createDiv({ cls: "bpm-list-editor" });
@@ -1384,6 +1434,7 @@ export class BatchOperationModal extends Modal {
             itemInput.value = val;
             itemInput.addEventListener("input", () => {
               this.setPairs[index].listValues[vi] = itemInput.value;
+              this.debouncedSnapshot();
             });
             const removeItemBtn = itemRow.createEl("button", {
               text: "✕",
@@ -1415,6 +1466,7 @@ export class BatchOperationModal extends Modal {
         input.value = pair.stringValue;
         input.addEventListener("input", () => {
           this.setPairs[index].stringValue = input.value;
+          this.debouncedSnapshot();
         });
         break;
       }
@@ -1423,6 +1475,7 @@ export class BatchOperationModal extends Modal {
         input.value = pair.stringValue;
         input.addEventListener("input", () => {
           this.setPairs[index].stringValue = input.value;
+          this.debouncedSnapshot();
         });
         break;
       }
@@ -1435,6 +1488,7 @@ export class BatchOperationModal extends Modal {
         textarea.rows = 4;
         textarea.addEventListener("input", () => {
           this.setPairs[index].objectValue = textarea.value;
+          this.debouncedSnapshot();
         });
         break;
       }
@@ -1459,6 +1513,7 @@ export class BatchOperationModal extends Modal {
         textarea.rows = 8;
         textarea.addEventListener("input", () => {
           this.transformCode = textarea.value;
+          this.debouncedSnapshot();
         });
       },
       true,

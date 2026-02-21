@@ -36,7 +36,7 @@ All notable changes to Batch Properties Manipulator will be documented here.
 
 - **Tabbed settings**: Settings are now organized into **General** and **Statistics** tabs with a navigation bar, a search bar for filtering settings, and footer links to documentation, changelog, support, and playlist. The properties overview and pie chart have moved to the Statistics tab and load automatically when you navigate there — no more clicking "Load". [Learn more →](./configuration)
 
-- **Form undo/redo**: Undo and redo form-level changes inside the batch operations modal. Snapshots are captured before structural actions like AI fill, Clear, adding/removing rows, and type changes. Use `Ctrl+Z` / `Cmd+Z` to undo and `Ctrl+Shift+Z` / `Cmd+Shift+Z` to redo, or click the ↩/↪ buttons in the header. History survives minimize/restore and resets when a new modal opens. [Learn more →](./features/undo-redo#form-undo--redo)
+- **Form undo/redo improvements**: `Ctrl+Z` / `Cmd+Z` now works even when an input field is focused. Typing in any text field, textarea, or changing selects/checkboxes now creates debounced snapshots so your edits are undoable. Collapsible sections remember their open/closed state across undo/redo operations. The undo/redo header buttons now update their enabled state immediately after each action. [Learn more →](./features/undo-redo#form-undo--redo)
 
 - **Properties overview**: View all vault-wide frontmatter properties, file counts, and a distribution pie chart directly in settings. [Learn more →](./configuration#properties)
 

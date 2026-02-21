@@ -40,8 +40,7 @@ A snapshot of the entire form is saved before each structural change:
 - **Add/remove rows** — adding or removing delete-property or set-property rows
 - **Type changes** — changing the delete mode (property vs. values) or the value type dropdown on set rows
 - **Restore from minimize** — before the saved state replaces the current form
-
-Keystroke-level changes (typing into text fields) are **not** captured — only discrete, structural actions.
+- **Text input** — typing in any text field, textarea, select, or checkbox triggers a debounced snapshot after you stop typing (~500ms). This groups rapid keystrokes into a single undoable step.
 
 ### How to Use
 
@@ -50,7 +49,13 @@ Keystroke-level changes (typing into text fields) are **not** captured — only 
 | Undo   | `Ctrl+Z` (Windows/Linux) or `Cmd+Z` (macOS)             | ↩ in the header |
 | Redo   | `Ctrl+Shift+Z` (Windows/Linux) or `Cmd+Shift+Z` (macOS) | ↪ in the header |
 
-The undo and redo buttons are disabled when there is nothing to undo or redo.
+Keyboard shortcuts work regardless of which element has focus — you can press `Ctrl+Z` while typing in a text field and it will undo the form change.
+
+The undo and redo buttons update their enabled state immediately after each action.
+
+### Collapse State
+
+Collapsible sections (Scope, Filter, Add New Properties, etc.) remember their open/closed state across undo/redo operations. Undoing a change will not reset which sections you had expanded or collapsed.
 
 ### History Scope
 
