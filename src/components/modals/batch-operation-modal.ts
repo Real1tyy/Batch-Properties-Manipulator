@@ -27,9 +27,14 @@ import { executeCommandsConcurrently } from "../../core/concurrent-executor";
 import { MacroCommand } from "@real1ty-obsidian-plugins";
 import { MinimizedBatchModalManager } from "../../core/minimized-modal-manager";
 import type { MinimizedBatchModalState } from "../../core/minimized-modal-manager";
-import { fillFormWithAI, AIFormFillerError } from "../../core/ai-form-filler";
+import {
+  fillFormWithAI,
+  fillScopeWithAI,
+  AIFormFillerError,
+} from "../../core/ai-form-filler";
 import type {
   AIFormFillerResult,
+  AIScopeResult,
   AIFillProgress,
 } from "../../core/ai-form-filler";
 import { AI_DEFAULTS, PLUGIN_ID } from "../../constants";
@@ -374,6 +379,8 @@ export class BatchOperationModal extends Modal {
   }
 
   private renderAISection(container: HTMLElement): void {
+    if (!this.settingsStore.currentSettings.aiEnabled) return;
+
     const modelInfo = this.resolveAIModel();
     if (!modelInfo) return;
 
@@ -391,6 +398,10 @@ export class BatchOperationModal extends Modal {
       }
       this.renderAISectionBody(body, resolved);
     });
+  }
+
+  private get isScopeOnlyMode(): boolean {
+    return this.mode === "deleteFiles" || this.mode === "orderProperties";
   }
 
   private renderAISectionBody(
@@ -431,10 +442,13 @@ export class BatchOperationModal extends Modal {
 
     const inputRow = body.createDiv({ cls: "bpm-ai-input-row" });
 
+    const placeholder = this.isScopeOnlyMode
+      ? 'e.g. "All files in Projects/ that have status: draft"'
+      : 'e.g. "Set status to published for all files in Projects/ that have draft: true"';
+
     const textarea = inputRow.createEl("textarea", {
       cls: "bpm-ai-textarea",
-      placeholder:
-        'e.g. "Set status to published for all files in Projects/ that have draft: true"',
+      placeholder,
     });
     textarea.rows = 2;
     textarea.value = this.aiPromptText;
@@ -442,8 +456,9 @@ export class BatchOperationModal extends Modal {
       this.aiPromptText = textarea.value;
     });
 
+    const btnLabel = this.isScopeOnlyMode ? "Fill Filters" : "Fill Form";
     const fillBtn = inputRow.createEl("button", {
-      text: "Fill Form",
+      text: btnLabel,
       cls: "bpm-btn bpm-btn-cta bpm-ai-fill-btn",
     });
 
@@ -471,23 +486,44 @@ export class BatchOperationModal extends Modal {
         const selectedPrompts = this.settingsStore.currentSettings.customPrompts
           .filter((p) => this.selectedPromptIds.has(p.id))
           .map((p) => ({ title: p.title, content: p.content }));
+        const promptsArg =
+          selectedPrompts.length > 0 ? selectedPrompts : undefined;
 
-        const result = await fillFormWithAI(
-          this.app,
-          resolved.apiKey,
-          resolved.model,
-          resolved.provider,
-          this.aiPromptText,
-          this.folderPath,
-          this.includeSubfolders,
-          onProgress,
-          selectedPrompts.length > 0 ? selectedPrompts : undefined,
-        );
-        this.pushSnapshot();
-        this.applyAIResult(result);
+        if (this.isScopeOnlyMode) {
+          const result = await fillScopeWithAI(
+            this.app,
+            resolved.apiKey,
+            resolved.model,
+            resolved.provider,
+            this.aiPromptText,
+            this.folderPath,
+            this.includeSubfolders,
+            onProgress,
+            promptsArg,
+          );
+          this.pushSnapshot();
+          this.applyScopeResult(result);
+        } else {
+          const result = await fillFormWithAI(
+            this.app,
+            resolved.apiKey,
+            resolved.model,
+            resolved.provider,
+            this.aiPromptText,
+            this.folderPath,
+            this.includeSubfolders,
+            onProgress,
+            promptsArg,
+          );
+          this.pushSnapshot();
+          this.applyAIResult(result);
+        }
         await this.runAnalysis();
         statusEl.className = "bpm-ai-status bpm-ai-status-success";
-        statusEl.setText("Form filled successfully. Review the fields below.");
+        const successMsg = this.isScopeOnlyMode
+          ? "Filters filled successfully. Review the scope and filters below."
+          : "Form filled successfully. Review the fields below.";
+        statusEl.setText(successMsg);
       } catch (error) {
         statusEl.className = "bpm-ai-status bpm-ai-status-error";
         statusEl.setText(
@@ -509,6 +545,23 @@ export class BatchOperationModal extends Modal {
         void runAIFill();
       }
     });
+  }
+
+  private applyScopeResult(result: AIScopeResult): void {
+    this.folderPath = result.folderPath;
+    this.includeSubfolders = result.includeSubfolders;
+    this.filter = {
+      filenameJs: result.filenameFilter,
+      frontmatterJs: result.frontmatterFilter,
+      contentJs: result.contentFilter,
+    };
+
+    this.analysisResult = null;
+    this.matchedFiles = [];
+    this.propertyOrder = [];
+    this.orderFiles = [];
+
+    this.render();
   }
 
   private applyAIResult(result: AIFormFillerResult): void {

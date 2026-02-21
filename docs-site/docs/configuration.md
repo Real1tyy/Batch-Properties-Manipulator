@@ -14,6 +14,8 @@ Footer links at the bottom of the settings page provide quick access to the docu
 
 ### AI Assistant
 
+**Enable AI Assistant** (default: on): Show or hide the AI Assistant section in the batch operations modal. Turn off to completely remove the AI section.
+
 **Anthropic API Key**: Select an Anthropic API key from Obsidian's SecretStorage for Claude models. Required for the [AI Assistant](./features/ai-assistant) feature when using a Claude model.
 
 **OpenAI API Key**: Select an OpenAI API key from Obsidian's SecretStorage for GPT models. Required when using a GPT model.

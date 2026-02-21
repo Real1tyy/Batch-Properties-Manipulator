@@ -7,6 +7,8 @@ import {
   STAGE1_SYSTEM_PROMPT,
   STAGE2_JSON_SCHEMA,
   buildStage2SystemPrompt,
+  SCOPE_ONLY_JSON_SCHEMA,
+  buildScopeOnlySystemPrompt,
 } from "./ai-prompts";
 import { analyzeProperties } from "./property-analyzer";
 import type { AnalysisResult } from "./property-analyzer";
@@ -36,6 +38,14 @@ export interface AIFormFillerResult {
     listMode: "replace" | "append";
   }>;
   transformCode: string;
+}
+
+export interface AIScopeResult {
+  folderPath: string;
+  includeSubfolders: boolean;
+  filenameFilter: string;
+  frontmatterFilter: string;
+  contentFilter: string;
 }
 
 export interface AIFillProgress {
@@ -407,6 +417,101 @@ export async function fillFormWithAI(
       folderPath: directory.folderPath,
       includeSubfolders: directory.includeSubfolders,
       ...stage2,
+    };
+  } catch {
+    throw new AIFormFillerError(
+      "Failed to parse AI response. Please try again.",
+    );
+  }
+}
+
+export async function fillScopeWithAI(
+  app: App,
+  apiKey: string,
+  model: string,
+  provider: AIProvider,
+  userPrompt: string,
+  currentFolderPath: string,
+  currentIncludeSubfolders: boolean,
+  onProgress?: (progress: AIFillProgress) => void,
+  customPrompts?: Array<{ title: string; content: string }>,
+): Promise<AIScopeResult> {
+  if (!userPrompt.trim()) {
+    throw new AIFormFillerError(
+      "Please enter a description of which files to target.",
+    );
+  }
+
+  let enrichedPrompt = userPrompt;
+  if (customPrompts && customPrompts.length > 0) {
+    const contextBlock = customPrompts
+      .map((p) => `### ${p.title}\n${p.content}`)
+      .join("\n\n");
+    enrichedPrompt = `## Custom Context\n${contextBlock}\n\n---\nUser request: ${userPrompt}`;
+  }
+
+  onProgress?.({
+    stage: "directory",
+    message: "Identifying target directory...",
+  });
+
+  const directory = await resolveDirectory(
+    app,
+    apiKey,
+    model,
+    provider,
+    enrichedPrompt,
+    currentFolderPath,
+    currentIncludeSubfolders,
+  );
+
+  onProgress?.({ stage: "analysis", message: "Analyzing properties..." });
+
+  const analysis = await analyzeProperties(app, {
+    scope: directory.folderPath.trim() ? "folder" : "vault",
+    scopePath: directory.folderPath,
+    includeSubfolders: directory.includeSubfolders,
+  });
+
+  const propertyContext = formatPropertyAnalysis(analysis);
+
+  onProgress?.({ stage: "operations", message: "Filling filters..." });
+
+  const systemPrompt = buildScopeOnlySystemPrompt(propertyContext);
+  let content: string;
+  try {
+    content = await callAI(
+      provider,
+      apiKey,
+      model,
+      systemPrompt,
+      SCOPE_ONLY_JSON_SCHEMA as Record<string, unknown>,
+      "scope_filters",
+      enrichedPrompt,
+    );
+  } catch (error) {
+    if (error instanceof AIFormFillerError) {
+      throw new AIFormFillerError(
+        `Filters: ${error.message}`,
+        error.statusCode,
+      );
+    }
+    throw new AIFormFillerError(
+      "Filters: Failed to parse AI response. Please try again.",
+    );
+  }
+
+  try {
+    const filters = JSON.parse(content) as {
+      filenameFilter: string;
+      frontmatterFilter: string;
+      contentFilter: string;
+    };
+
+    return {
+      folderPath: directory.folderPath,
+      includeSubfolders: directory.includeSubfolders,
+      ...filters,
     };
   } catch {
     throw new AIFormFillerError(

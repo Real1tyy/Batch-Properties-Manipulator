@@ -30,12 +30,30 @@ The AI section only appears in the modal when the selected model's API key is co
 
 ## Usage
 
-1. Open the batch operations modal.
-2. At the top, type a description of what you want to do in the **AI Assistant** text area.
-3. Click **Fill Form** (or press `Ctrl/Cmd+Enter`).
-4. The AI processes your request in multiple steps (see below), then fills all form fields.
-5. **Review the filled fields** and adjust anything as needed.
-6. Click **Preview** or **Apply** as usual.
+The AI Assistant appears in all three tabs — **Edit Properties**, **Delete Files**, and **Order Properties** — and adapts its behavior to the current mode.
+
+### Edit Properties tab
+
+1. Type a description of what you want to do in the **AI Assistant** text area.
+2. Click **Fill Form** (or press `Ctrl/Cmd+Enter`).
+3. The AI fills scope, filters, **and** operations (delete/set/transform).
+4. Review and adjust, then Preview or Apply.
+
+### Delete Files / Order Properties tabs
+
+1. Type a description of which files to target.
+2. Click **Fill Filters** (or press `Ctrl/Cmd+Enter`).
+3. The AI fills only the scope and filters — no operations are generated.
+4. Review the matched files, then proceed with the tab's workflow.
+
+## Disabling the AI Assistant
+
+If you don't use the AI features, you can hide the entire section:
+
+1. Open Settings → **Batch Properties Manipulator** → **AI**.
+2. Turn off **Enable AI Assistant**.
+
+The AI section will no longer appear in the batch operations modal.
 
 ## How It Works
 

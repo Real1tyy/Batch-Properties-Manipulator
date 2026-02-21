@@ -12,6 +12,10 @@ All notable changes to Batch Properties Manipulator will be documented here.
 
 - **Property ordering**: A new "Order Properties" tab lets you reorder frontmatter keys across files in bulk. Analyze matched files to see the aggregated property order, rearrange with drag-and-drop or arrow buttons (including move-to-top/bottom), preview the impact, and apply — values stay unchanged, only key order is updated. Fully undoable. [Learn more →](./features/property-ordering)
 
+- **AI Assistant in all tabs**: The AI Assistant now appears in the Delete Files and Order Properties tabs as well. In these modes it fills only the scope and filters (not operations), so you can describe which files to target in plain English. [Learn more →](./features/ai-assistant)
+
+- **Disable AI Assistant**: A new toggle in Settings → AI → Enable AI Assistant lets you completely hide the AI section from the batch operations modal. [Learn more →](./configuration)
+
 - **Configurable file list page size**: Control how many files are shown per page in file lists via Settings → General → Display. Adjustable from 10 to 500 (default: 50). [Learn more →](./configuration)
 
 - **History undo/redo tracking**: The operation history modal now tracks undo state per entry — undone operations show a "Redo" button instead of "Undo", with a visual dimmed style. Only the most recent actionable entry is enabled (stack semantics). Adding a new operation discards any undone entries. Undo/redo from the command palette also stays in sync. [Learn more →](./features/history)

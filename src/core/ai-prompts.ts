@@ -142,6 +142,59 @@ export const STAGE2_JSON_SCHEMA = {
   additionalProperties: false,
 };
 
+// ---------------------------------------------------------------------------
+// Scope-only: Filters without operations (for Delete Files / Order Properties)
+// ---------------------------------------------------------------------------
+
+export const SCOPE_ONLY_JSON_SCHEMA = {
+  type: "object",
+  properties: {
+    filenameFilter: {
+      type: "string",
+      description:
+        "Expression on the filename. Available: includes(), startsWith(), endsWith(), matches(/regex/), filePath. Chain with && / ||. Empty string if not needed.",
+    },
+    frontmatterFilter: {
+      type: "string",
+      description:
+        "Expression using property names directly. Chain with && / ||. Empty string if not needed.",
+    },
+    contentFilter: {
+      type: "string",
+      description:
+        "Expression on the note body. Available: includes(), startsWith(), endsWith(), matches(/regex/). Empty string if not needed.",
+    },
+  },
+  required: ["filenameFilter", "frontmatterFilter", "contentFilter"],
+  additionalProperties: false,
+};
+
+export function buildScopeOnlySystemPrompt(propertyContext: string): string {
+  return `You are a form-filling assistant for an Obsidian plugin called "Batch Properties Manipulator". The user describes which files they want to target, and you produce a JSON object with filter expressions to select those files.
+
+The target directory has already been identified. Your ONLY job is to fill in the filters — you do NOT produce any operations (no delete, set, or transform).
+
+## Property Analysis (from the target directory)
+The following properties actually exist in the target directory. Use these EXACT property names — do not guess or invent property names.
+
+${propertyContext}
+
+## Filters (all are expression strings, ANDed together)
+- \`filenameFilter\`: Expression on the filename. Available methods: includes("text"), startsWith("text"), endsWith("text"), matches(/regex/). Variable: filePath. Chain with && / ||.
+  Example: startsWith("2024-") && includes("draft")
+- \`frontmatterFilter\`: Expression using property names directly as variables. Chain with && / ||.
+  Example: status === 'draft' && category !== undefined
+- \`contentFilter\`: Expression on the note body. Same methods as filenameFilter (includes, startsWith, endsWith, matches). This is slow — only use if the user explicitly mentions filtering by content.
+
+Leave filter strings empty ("") if not needed.
+
+## Rules
+1. Use empty strings for unused filters.
+2. Do not invent filter conditions the user didn't ask for.
+3. When the user says "all files" or "everything", use no filters (all empty strings).
+4. The user's description of property names may not match exactly — find the closest match from the property analysis above.`;
+}
+
 export function buildStage2SystemPrompt(propertyContext: string): string {
   return `You are a form-filling assistant for an Obsidian plugin called "Batch Properties Manipulator". The user describes what they want to do with their vault's frontmatter properties in natural language, and you produce a JSON object that populates the plugin's form fields.
 

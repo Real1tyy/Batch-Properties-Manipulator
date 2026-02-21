@@ -34,6 +34,18 @@ export class AISettingsPage implements SettingsSection {
     new Setting(containerEl).setName("AI Assistant").setHeading();
 
     new Setting(containerEl)
+      .setName("Enable AI Assistant")
+      .setDesc(
+        "Show the AI Assistant section in the batch operations modal. Disable to hide it completely.",
+      )
+      .addToggle((toggle) => {
+        toggle.setValue(this.plugin.settingsStore.currentSettings.aiEnabled);
+        toggle.onChange(async (value) => {
+          await this.plugin.settingsStore.updateProperty("aiEnabled", value);
+        });
+      });
+
+    new Setting(containerEl)
       .setName("Anthropic API key")
       .setDesc(
         "Select an Anthropic API key from SecretStorage for Claude models. Secrets are stored securely by Obsidian.",

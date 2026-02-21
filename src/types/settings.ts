@@ -34,6 +34,7 @@ export const BatchPropertiesManipulatorSettingsSchema = z.object({
     .min(10)
     .max(500)
     .default(SETTINGS_DEFAULTS.FILE_LIST_PAGE_SIZE),
+  aiEnabled: z.boolean().default(true),
   openaiApiKeySecretName: z.string().default(""),
   anthropicApiKeySecretName: z.string().default(""),
   aiModel: z.string().default(SETTINGS_DEFAULTS.DEFAULT_MODEL),
