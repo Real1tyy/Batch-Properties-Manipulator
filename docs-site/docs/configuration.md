@@ -6,17 +6,11 @@ sidebar_position: 8
 
 Access: Settings (`Ctrl/Cmd+,`) → **Batch Properties Manipulator**
 
-## Properties
+Settings are split into two tabs, selectable via the navigation bar at the top:
 
-**Vault property overview**: Click **Load** to scan all markdown files in your vault and display a summary of every frontmatter property. The results include:
+## General
 
-- A summary line showing the total number of properties and files
-- A table listing each property name, how many files contain it, and whether all files share the same value
-- A pie chart showing the distribution of properties by file count (toggle visibility with the Show/Hide button)
-
-This gives you an at-a-glance view of all properties without opening the batch operations modal.
-
-## AI Assistant
+### AI Assistant
 
 **Anthropic API Key**: Select an Anthropic API key from Obsidian's SecretStorage for Claude models. Required for the [AI Assistant](./features/ai-assistant) feature when using a Claude model.
 
@@ -24,21 +18,31 @@ This gives you an at-a-glance view of all properties without opening the batch o
 
 **Model** (default: `Claude Sonnet 4.5`): Which AI model to use for form filling. The plugin automatically uses the corresponding API key based on the model's provider. Available models: Claude Sonnet 4.5, GPT-4o Mini, GPT-4o.
 
-## History
+### History
 
 **History Limit** (default: `20`, range: 1–100): Maximum number of batch operations kept in the session undo history. Older entries are discarded when the limit is reached.
 
-## Concurrency
+### Concurrency
 
 **Property Concurrency** (default: `5`, range: 1–20): Number of files written in parallel during property edit operations. Higher values are faster but use more resources.
 
 **Deletion Concurrency** (default: `5`, range: 1–20): Number of files deleted in parallel during bulk deletion. Higher values are faster but use more resources.
 
-## Actions
+### Actions
 
 **Open History**: Opens the [History](./features/history) modal directly from settings.
 
 **Clear**: Clears all history entries and both the undo and redo stacks. This action cannot be undone.
+
+## Statistics
+
+**Vault property overview**: Navigating to the Statistics tab automatically scans all markdown files in your vault and displays a summary of every frontmatter property. The results include:
+
+- A summary line showing the total number of properties and files
+- A table listing each property name, how many files contain it, and whether all files share the same value
+- A pie chart showing the distribution of properties by file count (toggle visibility with the Show/Hide button)
+
+This gives you an at-a-glance view of all properties without opening the batch operations modal.
 
 ## Resetting Settings
 
