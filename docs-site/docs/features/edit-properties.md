@@ -8,7 +8,9 @@ The **Edit Properties** tab provides three ways to modify frontmatter across mat
 
 ## Analyze First
 
-Before modifying properties, set your scope and filters, then click the prominent **Analyze** button to scan matched files. The analysis table shows every property found, how many files contain it, and whether its value is shared or varies.
+Click the prominent **Analyze** button to scan matched files. The analysis table shows every property found, how many files contain it, and whether its value is shared or varies.
+
+When you open the modal from a folder's right-click menu, analysis runs automatically — the properties table is ready as soon as the modal appears. The Scope and Filter sections start collapsed since the folder is already set; expand them if you need to adjust.
 
 ## Interactive Property Actions
 

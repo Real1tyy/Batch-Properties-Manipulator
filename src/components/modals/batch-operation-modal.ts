@@ -118,6 +118,10 @@ export class BatchOperationModal extends Modal {
     }
     this.render();
 
+    if (this.hasScopePath && !this.analysisResult) {
+      void this.runAnalysis();
+    }
+
     this.modalEl.addEventListener("keydown", (e: KeyboardEvent) => {
       const mod = Platform.isMacOS ? e.metaKey : e.ctrlKey;
       if (!mod || e.key.toLowerCase() !== "z") return;
@@ -679,106 +683,125 @@ export class BatchOperationModal extends Modal {
     return trimmed && trimmed !== "/" ? "folder" : "vault";
   }
 
+  private get hasScopePath(): boolean {
+    const trimmed = this.folderPath.trim();
+    return trimmed !== "" && trimmed !== "/";
+  }
+
   private renderScopeSection(container: HTMLElement): void {
-    this.renderCollapsibleSection(container, "Scope", (body) => {
-      const dirRow = body.createDiv({ cls: "bpm-filter-row" });
-      dirRow.createEl("label", { text: "Directory", cls: "bpm-filter-label" });
-      const dirInput = dirRow.createEl("input", {
-        type: "text",
-        placeholder: "Leave empty for entire vault",
-        cls: "bpm-filter-input",
-      });
-      dirInput.value = this.folderPath;
-      dirInput.addEventListener("input", () => {
-        this.folderPath = dirInput.value;
+    this.renderCollapsibleSection(
+      container,
+      "Scope",
+      (body) => {
+        const dirRow = body.createDiv({ cls: "bpm-filter-row" });
+        dirRow.createEl("label", {
+          text: "Directory",
+          cls: "bpm-filter-label",
+        });
+        const dirInput = dirRow.createEl("input", {
+          type: "text",
+          placeholder: "Leave empty for entire vault",
+          cls: "bpm-filter-input",
+        });
+        dirInput.value = this.folderPath;
+        dirInput.addEventListener("input", () => {
+          this.folderPath = dirInput.value;
+          const isFolder =
+            this.folderPath.trim() !== "" && this.folderPath.trim() !== "/";
+          subfolderRow.style.display = isFolder ? "" : "none";
+          this.clearAnalysis();
+        });
+
+        const subfolderRow = body.createDiv({ cls: "bpm-row" });
+        subfolderRow.createEl("label", { text: "Include subfolders" });
+        const checkbox = subfolderRow.createEl("input", { type: "checkbox" });
+        checkbox.checked = this.includeSubfolders;
         const isFolder =
           this.folderPath.trim() !== "" && this.folderPath.trim() !== "/";
         subfolderRow.style.display = isFolder ? "" : "none";
-        this.clearAnalysis();
-      });
 
-      const subfolderRow = body.createDiv({ cls: "bpm-row" });
-      subfolderRow.createEl("label", { text: "Include subfolders" });
-      const checkbox = subfolderRow.createEl("input", { type: "checkbox" });
-      checkbox.checked = this.includeSubfolders;
-      const isFolder =
-        this.folderPath.trim() !== "" && this.folderPath.trim() !== "/";
-      subfolderRow.style.display = isFolder ? "" : "none";
-
-      checkbox.addEventListener("change", () => {
-        this.includeSubfolders = checkbox.checked;
-        this.clearAnalysis();
-      });
-    });
+        checkbox.addEventListener("change", () => {
+          this.includeSubfolders = checkbox.checked;
+          this.clearAnalysis();
+        });
+      },
+      this.hasScopePath,
+    );
   }
 
   private renderFilterSection(container: HTMLElement): void {
-    this.renderCollapsibleSection(container, "Filter", (body) => {
-      body.createEl("p", {
-        cls: "bpm-hint",
-        text: "Narrow which files are targeted. All filters are ANDed together. Leave blank to match all files in scope.",
-      });
+    this.renderCollapsibleSection(
+      container,
+      "Filter",
+      (body) => {
+        body.createEl("p", {
+          cls: "bpm-hint",
+          text: "Narrow which files are targeted. All filters are ANDed together. Leave blank to match all files in scope.",
+        });
 
-      // Filename JS
-      body.createEl("label", {
-        text: "Filename filter",
-        cls: "bpm-filter-label",
-      });
-      body.createEl("p", {
-        cls: "bpm-hint",
-        text: "Expression on the filename. Available: includes(), startsWith(), endsWith(), matches(/regex/), filePath. Chain with && / ||.",
-      });
-      const filenameTextarea = body.createEl("textarea", {
-        cls: "bpm-transform-editor",
-      });
-      filenameTextarea.placeholder = "startsWith('2024-') && includes('draft')";
-      filenameTextarea.value = this.filter.filenameJs;
-      filenameTextarea.rows = 3;
-      filenameTextarea.addEventListener("input", () => {
-        this.filter.filenameJs = filenameTextarea.value;
-        this.clearAnalysis();
-      });
+        // Filename JS
+        body.createEl("label", {
+          text: "Filename filter",
+          cls: "bpm-filter-label",
+        });
+        body.createEl("p", {
+          cls: "bpm-hint",
+          text: "Expression on the filename. Available: includes(), startsWith(), endsWith(), matches(/regex/), filePath. Chain with && / ||.",
+        });
+        const filenameTextarea = body.createEl("textarea", {
+          cls: "bpm-transform-editor",
+        });
+        filenameTextarea.placeholder =
+          "startsWith('2024-') && includes('draft')";
+        filenameTextarea.value = this.filter.filenameJs;
+        filenameTextarea.rows = 3;
+        filenameTextarea.addEventListener("input", () => {
+          this.filter.filenameJs = filenameTextarea.value;
+          this.clearAnalysis();
+        });
 
-      // Frontmatter JS
-      body.createEl("label", {
-        text: "Frontmatter filter",
-        cls: "bpm-filter-label",
-      });
-      body.createEl("p", {
-        cls: "bpm-hint",
-        text: "Expression using property names directly. Chain with && / ||.",
-      });
-      const fmTextarea = body.createEl("textarea", {
-        cls: "bpm-transform-editor",
-      });
-      fmTextarea.placeholder = "status === 'draft' && category !== undefined";
-      fmTextarea.value = this.filter.frontmatterJs;
-      fmTextarea.rows = 3;
-      fmTextarea.addEventListener("input", () => {
-        this.filter.frontmatterJs = fmTextarea.value;
-        this.clearAnalysis();
-      });
+        // Frontmatter JS
+        body.createEl("label", {
+          text: "Frontmatter filter",
+          cls: "bpm-filter-label",
+        });
+        body.createEl("p", {
+          cls: "bpm-hint",
+          text: "Expression using property names directly. Chain with && / ||.",
+        });
+        const fmTextarea = body.createEl("textarea", {
+          cls: "bpm-transform-editor",
+        });
+        fmTextarea.placeholder = "status === 'draft' && category !== undefined";
+        fmTextarea.value = this.filter.frontmatterJs;
+        fmTextarea.rows = 3;
+        fmTextarea.addEventListener("input", () => {
+          this.filter.frontmatterJs = fmTextarea.value;
+          this.clearAnalysis();
+        });
 
-      // Content JS
-      body.createEl("label", {
-        text: "Content filter",
-        cls: "bpm-filter-label",
-      });
-      body.createEl("p", {
-        cls: "bpm-hint",
-        text: "Expression on the note body. Available: includes(), startsWith(), endsWith(), matches(/regex/). Slow — reads each file.",
-      });
-      const contentTextarea = body.createEl("textarea", {
-        cls: "bpm-transform-editor",
-      });
-      contentTextarea.placeholder = "includes('TODO') && !includes('DONE')";
-      contentTextarea.value = this.filter.contentJs;
-      contentTextarea.rows = 3;
-      contentTextarea.addEventListener("input", () => {
-        this.filter.contentJs = contentTextarea.value;
-        this.clearAnalysis();
-      });
-    });
+        // Content JS
+        body.createEl("label", {
+          text: "Content filter",
+          cls: "bpm-filter-label",
+        });
+        body.createEl("p", {
+          cls: "bpm-hint",
+          text: "Expression on the note body. Available: includes(), startsWith(), endsWith(), matches(/regex/). Slow — reads each file.",
+        });
+        const contentTextarea = body.createEl("textarea", {
+          cls: "bpm-transform-editor",
+        });
+        contentTextarea.placeholder = "includes('TODO') && !includes('DONE')";
+        contentTextarea.value = this.filter.contentJs;
+        contentTextarea.rows = 3;
+        contentTextarea.addEventListener("input", () => {
+          this.filter.contentJs = contentTextarea.value;
+          this.clearAnalysis();
+        });
+      },
+      true,
+    );
   }
 
   private renderAnalyzeButton(container: HTMLElement): void {
