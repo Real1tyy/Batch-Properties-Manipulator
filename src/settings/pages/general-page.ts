@@ -1,11 +1,13 @@
-import { SettingsUIBuilder } from "@real1ty-obsidian-plugins";
+import {
+  SettingsUIBuilder,
+  type SettingsSection,
+} from "@real1ty-obsidian-plugins";
 import { SecretComponent, Setting } from "obsidian";
 import { AI_DEFAULTS } from "../../constants";
 import type { BatchPropertiesManipulatorSettingsSchema } from "../../types/settings";
 import type BatchPropertiesManipulatorPlugin from "../../main";
-import type { SettingsPage } from "../settings-tab";
 
-export class GeneralSettingsPage implements SettingsPage {
+export class GeneralSettingsPage implements SettingsSection {
   readonly id = "general";
   readonly label = "General";
 

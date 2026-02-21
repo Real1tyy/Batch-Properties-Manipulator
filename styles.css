@@ -698,6 +698,60 @@
 	background-color: var(--background-modifier-hover);
 }
 
+/* Settings Search */
+.bpm-settings-search {
+	margin-left: auto;
+	flex-shrink: 0;
+}
+
+.bpm-settings-search-input {
+	padding: 6px 10px;
+	border: 1px solid var(--background-modifier-border);
+	border-radius: 6px;
+	background-color: var(--background-secondary);
+	color: var(--text-normal);
+	font-size: var(--font-ui-small);
+	width: 150px;
+	transition: width 0.2s ease;
+}
+
+.bpm-settings-search-input:focus {
+	border-color: var(--interactive-accent);
+	box-shadow: 0 0 0 2px rgba(var(--interactive-accent-rgb), 0.2);
+	width: 200px;
+}
+
+.bpm-settings-search-section {
+	margin-bottom: 8px;
+}
+
+.bpm-settings-search-no-results {
+	padding: 24px;
+	text-align: center;
+	color: var(--text-muted);
+	font-style: italic;
+}
+
+/* Settings Footer */
+.bpm-settings-footer {
+	margin-top: 2rem;
+	text-align: center;
+	font-size: var(--font-ui-smaller);
+	color: var(--text-faint);
+}
+
+.bpm-settings-footer-links {
+	display: flex;
+	justify-content: center;
+	gap: 1rem;
+	flex-wrap: wrap;
+}
+
+.bpm-settings-support-link {
+	text-decoration: none;
+	color: var(--text-accent);
+}
+
 /* Settings properties overview */
 .bpm-settings-properties {
 	margin-top: 8px;

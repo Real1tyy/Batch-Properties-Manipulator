@@ -16,7 +16,7 @@ All notable changes to Batch Properties Manipulator will be documented here.
 
 - **Expandable chart**: Click the "Expand" button next to the pie chart to open it in a full-size modal for a better view of property distribution. [Learn more →](./configuration#properties)
 
-- **Tabbed settings**: Settings are now organized into **General** and **Statistics** tabs with a navigation bar. The properties overview and pie chart have moved to the Statistics tab and load automatically when you navigate there — no more clicking "Load". [Learn more →](./configuration)
+- **Tabbed settings**: Settings are now organized into **General** and **Statistics** tabs with a navigation bar, a search bar for filtering settings, and footer links to documentation, changelog, support, and playlist. The properties overview and pie chart have moved to the Statistics tab and load automatically when you navigate there — no more clicking "Load". [Learn more →](./configuration)
 
 - **Form undo/redo**: Undo and redo form-level changes inside the batch operations modal. Snapshots are captured before structural actions like AI fill, Clear, adding/removing rows, and type changes. Use `Ctrl+Z` / `Cmd+Z` to undo and `Ctrl+Shift+Z` / `Cmd+Shift+Z` to redo, or click the ↩/↪ buttons in the header. History survives minimize/restore and resets when a new modal opens. [Learn more →](./features/undo-redo#form-undo--redo)
 

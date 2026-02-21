@@ -1,10 +1,12 @@
-import { generateColors } from "@real1ty-obsidian-plugins";
+import {
+  generateColors,
+  type SettingsSection,
+} from "@real1ty-obsidian-plugins";
 import { Modal } from "obsidian";
 import type { App } from "obsidian";
 import { analyzeProperties } from "../../core/property-analyzer";
 import { BpmPieChartBuilder } from "../../utils/chart-utils";
 import type { ChartDataItem } from "../../utils/chart-utils";
-import type { SettingsPage } from "../settings-tab";
 
 const MAX_CHART_LEGEND_ITEMS = 15;
 
@@ -64,7 +66,7 @@ function aggregateChartData(
   ];
 }
 
-export class StatisticsPage implements SettingsPage {
+export class StatisticsPage implements SettingsSection {
   readonly id = "statistics";
   readonly label = "Statistics";
 

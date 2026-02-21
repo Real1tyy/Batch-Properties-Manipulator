@@ -6,7 +6,9 @@ sidebar_position: 8
 
 Access: Settings (`Ctrl/Cmd+,`) → **Batch Properties Manipulator**
 
-Settings are split into two tabs, selectable via the navigation bar at the top:
+Settings are split into two tabs, selectable via the navigation bar at the top. A **search bar** on the right side of the navigation bar lets you filter settings by name or description across all tabs — type at least two characters to start searching.
+
+Footer links at the bottom of the settings page provide quick access to the documentation site, changelog, support page, and video playlist.
 
 ## General
 
