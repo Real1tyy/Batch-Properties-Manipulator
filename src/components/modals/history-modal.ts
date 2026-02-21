@@ -1,7 +1,7 @@
 import { Modal } from "obsidian";
 import type { App } from "obsidian";
 import type { HistoryRun } from "../../types";
-import type { CommandManager } from "../../core/commands/command-manager";
+import type { CommandManager } from "@real1ty-obsidian-plugins";
 import type { HistoryStore } from "../../core/history-store";
 import { DiffModal } from "./diff-modal";
 

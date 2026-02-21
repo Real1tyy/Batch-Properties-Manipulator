@@ -1,5 +1,5 @@
 import type { FrontmatterDiff } from "@real1ty-obsidian-plugins";
-import type { MacroCommand } from "../core/commands/command";
+import type { MacroCommand } from "@real1ty-obsidian-plugins";
 
 export type ValueType =
   | "string"

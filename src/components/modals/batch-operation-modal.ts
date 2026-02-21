@@ -9,7 +9,7 @@ import type {
   DeleteMode,
 } from "../../types";
 import { EMPTY_FILTER } from "../../types";
-import type { CommandManager } from "../../core/commands/command-manager";
+import type { CommandManager } from "@real1ty-obsidian-plugins";
 import type { HistoryStore } from "../../core/history-store";
 import type { SettingsStore } from "../../core/settings-store";
 import { executeOperations, collectAndFilterFiles } from "../../core/executor";
@@ -17,7 +17,7 @@ import { analyzeProperties } from "../../core/property-analyzer";
 import type { AnalysisResult } from "../../core/property-analyzer";
 import { buildDeleteCommands } from "../../core/file-deleter";
 import { executeCommandsConcurrently } from "../../core/concurrent-executor";
-import { MacroCommand } from "../../core/commands/command";
+import { MacroCommand } from "@real1ty-obsidian-plugins";
 import { MinimizedBatchModalManager } from "../../core/minimized-modal-manager";
 import type { MinimizedBatchModalState } from "../../core/minimized-modal-manager";
 import { fillFormWithAI, AIFormFillerError } from "../../core/ai-form-filler";

@@ -1,6 +1,6 @@
 import type { App, Plugin } from "obsidian";
 import { TFolder } from "obsidian";
-import type { CommandManager } from "../core/commands/command-manager";
+import type { CommandManager } from "@real1ty-obsidian-plugins";
 import type { HistoryStore } from "../core/history-store";
 import type { SettingsStore } from "../core/settings-store";
 import { BatchOperationModal } from "./modals/batch-operation-modal";

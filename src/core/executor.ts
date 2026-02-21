@@ -7,7 +7,7 @@ import {
 } from "@real1ty-obsidian-plugins";
 import type { Frontmatter } from "@real1ty-obsidian-plugins";
 import type { Operation, FileDiff, OperationScope, FileFilter } from "../types";
-import { MacroCommand } from "./commands/command";
+import { MacroCommand } from "@real1ty-obsidian-plugins";
 import { EditFrontmatterCommand } from "./commands/edit-frontmatter-command";
 import { evaluateTransform } from "./transform-evaluator";
 

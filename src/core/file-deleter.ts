@@ -1,5 +1,5 @@
 import type { App, TFile } from "obsidian";
-import { MacroCommand } from "./commands/command";
+import { MacroCommand } from "@real1ty-obsidian-plugins";
 import { DeleteFileCommand } from "./commands/delete-file-command";
 
 export function buildDeleteCommands(app: App, files: TFile[]): MacroCommand {

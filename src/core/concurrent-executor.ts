@@ -1,4 +1,4 @@
-import type { Command } from "./commands/command";
+import type { Command } from "@real1ty-obsidian-plugins";
 
 export type ProgressCallback = (completed: number, total: number) => void;
 

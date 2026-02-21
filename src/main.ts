@@ -1,6 +1,6 @@
 import { Notice, Plugin } from "obsidian";
 import type { Subscription } from "rxjs";
-import { CommandManager } from "./core/commands/command-manager";
+import { CommandManager } from "@real1ty-obsidian-plugins";
 import { HistoryStore } from "./core/history-store";
 import { SettingsStore } from "./core/settings-store";
 import { MinimizedBatchModalManager } from "./core/minimized-modal-manager";

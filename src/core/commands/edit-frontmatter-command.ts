@@ -1,6 +1,6 @@
 import type { App, TFile } from "obsidian";
 import type { Frontmatter } from "@real1ty-obsidian-plugins";
-import type { Command } from "./command";
+import type { Command } from "@real1ty-obsidian-plugins";
 
 export class EditFrontmatterCommand implements Command {
   private app: App;

@@ -1,7 +1,7 @@
 import { Notice } from "obsidian";
 import type { App } from "obsidian";
 import type { FileFilter } from "../types";
-import type { CommandManager } from "./commands/command-manager";
+import type { CommandManager } from "@real1ty-obsidian-plugins";
 import type { HistoryStore } from "./history-store";
 import type { SettingsStore } from "./settings-store";
 import { BatchOperationModal } from "../components/modals/batch-operation-modal";
