@@ -4,11 +4,11 @@ export interface FileFilter {
   contentJs: string;
 }
 
-export const EMPTY_FILTER: FileFilter = {
+export const EMPTY_FILTER: Readonly<FileFilter> = Object.freeze({
   filenameJs: "",
   frontmatterJs: "",
   contentJs: "",
-};
+});
 
 export function isFilterEmpty(filter: FileFilter): boolean {
   return (

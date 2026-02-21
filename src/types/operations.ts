@@ -41,28 +41,24 @@ export interface FileDiff {
   diff: FrontmatterDiff;
 }
 
-export interface OperationRun {
-  type: "properties";
+export interface BaseRun {
   id: string;
   timestamp: Date;
   scope: OperationScope;
   scopePath: string;
   includeSubfolders: boolean;
   fileCount: number;
-  diffs: FileDiff[];
   macroCommand: MacroCommand;
 }
 
-export interface FileDeleteRun {
+export interface OperationRun extends BaseRun {
+  type: "properties";
+  diffs: FileDiff[];
+}
+
+export interface FileDeleteRun extends BaseRun {
   type: "deleteFiles";
-  id: string;
-  timestamp: Date;
-  scope: OperationScope;
-  scopePath: string;
-  includeSubfolders: boolean;
-  fileCount: number;
   deletedFilePaths: string[];
-  macroCommand: MacroCommand;
 }
 
 export type HistoryRun = OperationRun | FileDeleteRun;
