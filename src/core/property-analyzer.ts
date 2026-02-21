@@ -1,4 +1,4 @@
-import type { App } from "obsidian";
+import type { App, TFile } from "obsidian";
 import { getUserFrontmatter } from "@real1ty-obsidian-plugins";
 import type { CollectOptions } from "./executor";
 import { collectAndFilterFiles } from "./executor";
@@ -68,4 +68,30 @@ export async function analyzeProperties(
     matchedFileCount: matchedFiles.length,
     properties,
   };
+}
+
+export interface PropertyOrderResult {
+  matchedFiles: TFile[];
+  propertyOrder: string[];
+}
+
+export async function analyzePropertyOrder(
+  app: App,
+  options: CollectOptions,
+): Promise<PropertyOrderResult> {
+  const matchedFiles = await collectAndFilterFiles(app, options);
+  const seen = new Set<string>();
+  const propertyOrder: string[] = [];
+
+  for (const file of matchedFiles) {
+    const frontmatter = getUserFrontmatter(app, file);
+    for (const key of Object.keys(frontmatter)) {
+      if (!seen.has(key)) {
+        seen.add(key);
+        propertyOrder.push(key);
+      }
+    }
+  }
+
+  return { matchedFiles, propertyOrder };
 }

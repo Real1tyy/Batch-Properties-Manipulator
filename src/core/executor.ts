@@ -11,6 +11,14 @@ import { MacroCommand } from "@real1ty-obsidian-plugins";
 import { EditFrontmatterCommand } from "./commands/edit-frontmatter-command";
 import { evaluateTransform } from "./transform-evaluator";
 
+function arraysEqual(a: string[], b: string[]): boolean {
+  if (a.length !== b.length) return false;
+  for (let i = 0; i < a.length; i++) {
+    if (a[i] !== b[i]) return false;
+  }
+  return true;
+}
+
 export interface CollectOptions {
   scope: OperationScope;
   scopePath: string;
@@ -218,6 +226,50 @@ export async function executeOperations(
     if (diff.hasChanges) {
       diffs.push({ filePath: file.path, diff });
       macro.addCommand(new EditFrontmatterCommand(app, file, before, after));
+    }
+  }
+
+  return {
+    macroCommand: macro,
+    diffs,
+    fileCount: files.length,
+    errors,
+  };
+}
+
+export async function executeReorder(
+  app: App,
+  files: TFile[],
+  desiredOrder: string[],
+): Promise<ExecuteResult> {
+  const macro = new MacroCommand();
+  const diffs: FileDiff[] = [];
+  const errors: Array<{ filePath: string; error: string }> = [];
+
+  for (const file of files) {
+    const before = getUserFrontmatter(app, file);
+    const beforeKeys = Object.keys(before);
+
+    const reordered: Frontmatter = {};
+
+    for (const key of desiredOrder) {
+      if (key in before) {
+        reordered[key] = before[key];
+      }
+    }
+
+    for (const key of beforeKeys) {
+      if (!(key in reordered)) {
+        reordered[key] = before[key];
+      }
+    }
+
+    const reorderedKeys = Object.keys(reordered);
+
+    if (!arraysEqual(beforeKeys, reorderedKeys)) {
+      macro.addCommand(
+        new EditFrontmatterCommand(app, file, before, reordered),
+      );
     }
   }
 

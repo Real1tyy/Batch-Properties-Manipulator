@@ -12,8 +12,15 @@ import { EMPTY_FILTER } from "../../types";
 import type { CommandManager } from "@real1ty-obsidian-plugins";
 import type { HistoryStore } from "../../core/history-store";
 import type { SettingsStore } from "../../core/settings-store";
-import { executeOperations, collectAndFilterFiles } from "../../core/executor";
-import { analyzeProperties } from "../../core/property-analyzer";
+import {
+  executeOperations,
+  collectAndFilterFiles,
+  executeReorder,
+} from "../../core/executor";
+import {
+  analyzeProperties,
+  analyzePropertyOrder,
+} from "../../core/property-analyzer";
 import type { AnalysisResult } from "../../core/property-analyzer";
 import { buildDeleteCommands } from "../../core/file-deleter";
 import { executeCommandsConcurrently } from "../../core/concurrent-executor";
@@ -29,7 +36,7 @@ import { AI_DEFAULTS, PLUGIN_ID } from "../../constants";
 import { DiffModal } from "./diff-modal";
 import { ProgressModal } from "./progress-modal";
 
-type ModalMode = "properties" | "deleteFiles";
+type ModalMode = "properties" | "deleteFiles" | "orderProperties";
 
 interface SetPairState {
   key: string;
@@ -94,6 +101,9 @@ export class BatchOperationModal extends Modal {
 
   private matchedFiles: TFile[] = [];
   private deleteConfirmActive = false;
+
+  private propertyOrder: string[] = [];
+  private orderFiles: TFile[] = [];
 
   private aiPromptText = "";
   private selectedPromptIds = new Set<string>();
@@ -213,6 +223,8 @@ export class BatchOperationModal extends Modal {
     this.analysisResult = null;
     this.matchedFiles = [];
     this.deleteConfirmActive = false;
+    this.propertyOrder = [];
+    this.orderFiles = [];
   }
 
   private minimize(): void {
@@ -312,6 +324,9 @@ export class BatchOperationModal extends Modal {
       this.renderSetSection(contentEl);
       this.renderTransformSection(contentEl);
       this.renderActions(contentEl);
+    } else if (this.mode === "orderProperties") {
+      this.renderOrderingSection(contentEl);
+      this.renderOrderActions(contentEl);
     } else {
       this.renderFileListSection(contentEl);
       this.renderDeleteFilesActions(contentEl);
@@ -589,6 +604,17 @@ export class BatchOperationModal extends Modal {
         this.render();
       }
     });
+
+    const orderTab = tabBar.createEl("button", {
+      text: "Order Properties",
+      cls: `bpm-tab ${this.mode === "orderProperties" ? "bpm-tab-active" : ""}`,
+    });
+    orderTab.addEventListener("click", () => {
+      if (this.mode !== "orderProperties") {
+        this.mode = "orderProperties";
+        this.render();
+      }
+    });
   }
 
   private renderCollapsibleSection(
@@ -732,19 +758,20 @@ export class BatchOperationModal extends Modal {
   }
 
   private async runAnalysis(): Promise<void> {
-    this.analysisResult = await analyzeProperties(this.app, {
-      scope: this.operationScope,
-      scopePath: this.folderPath,
-      includeSubfolders: this.includeSubfolders,
-      filter: this.filter,
-    });
-    this.matchedFiles = await collectAndFilterFiles(
-      this.app,
-      this.buildCollectOptions(),
-    );
+    const collectOptions = this.buildCollectOptions();
+
+    this.analysisResult = await analyzeProperties(this.app, collectOptions);
+    this.matchedFiles = await collectAndFilterFiles(this.app, collectOptions);
+
+    if (this.mode === "orderProperties") {
+      const orderResult = await analyzePropertyOrder(this.app, collectOptions);
+      this.propertyOrder = orderResult.propertyOrder;
+      this.orderFiles = orderResult.matchedFiles;
+    }
+
     this.renderAnalysisPanel();
 
-    if (this.mode === "deleteFiles") {
+    if (this.mode === "deleteFiles" || this.mode === "orderProperties") {
       this.render();
     }
   }
@@ -752,6 +779,8 @@ export class BatchOperationModal extends Modal {
   private clearAnalysis(): void {
     this.analysisResult = null;
     this.matchedFiles = [];
+    this.propertyOrder = [];
+    this.orderFiles = [];
     this.renderAnalysisPanel();
   }
 
@@ -771,10 +800,12 @@ export class BatchOperationModal extends Modal {
       cls: "bpm-analysis-count",
     });
 
-    if (this.mode === "properties") {
+    if (this.mode === "properties" || this.mode === "orderProperties") {
       this.renderAnalysisFileList(this.analysisPanelEl);
     }
-    this.renderAnalysisProperties(this.analysisPanelEl);
+    if (this.mode !== "orderProperties") {
+      this.renderAnalysisProperties(this.analysisPanelEl);
+    }
   }
 
   private renderAnalysisFileList(container: HTMLElement): void {
@@ -1326,6 +1357,178 @@ export class BatchOperationModal extends Modal {
       },
       true,
     );
+  }
+
+  private renderOrderingSection(container: HTMLElement): void {
+    if (this.propertyOrder.length === 0) {
+      container.createEl("p", {
+        cls: "bpm-hint",
+        text: 'Click "Analyze" in the Filter section to load the property order from matched files.',
+      });
+      return;
+    }
+
+    this.renderCollapsibleSection(
+      container,
+      `Property Order (${this.propertyOrder.length})`,
+      (body) => {
+        body.createEl("p", {
+          cls: "bpm-hint",
+          text: "Drag properties into the desired order using the arrow buttons. Properties not present in a file will be skipped for that file.",
+        });
+
+        const listEl = body.createDiv({ cls: "bpm-order-list" });
+
+        const renderList = () => {
+          listEl.empty();
+          this.propertyOrder.forEach((key, index) => {
+            const item = listEl.createDiv({ cls: "bpm-order-item" });
+
+            item.createSpan({
+              cls: "bpm-order-item-index",
+              text: `${index + 1}`,
+            });
+            item.createSpan({ cls: "bpm-order-item-label", text: key });
+
+            const actions = item.createDiv({ cls: "bpm-order-item-actions" });
+
+            const upBtn = actions.createEl("button", {
+              text: "↑",
+              cls: "bpm-btn-icon-move",
+              attr: { title: "Move up" },
+            });
+            upBtn.disabled = index === 0;
+            upBtn.addEventListener("click", () => {
+              const temp = this.propertyOrder[index - 1];
+              this.propertyOrder[index - 1] = this.propertyOrder[index];
+              this.propertyOrder[index] = temp;
+              renderList();
+            });
+
+            const downBtn = actions.createEl("button", {
+              text: "↓",
+              cls: "bpm-btn-icon-move",
+              attr: { title: "Move down" },
+            });
+            downBtn.disabled = index === this.propertyOrder.length - 1;
+            downBtn.addEventListener("click", () => {
+              const temp = this.propertyOrder[index + 1];
+              this.propertyOrder[index + 1] = this.propertyOrder[index];
+              this.propertyOrder[index] = temp;
+              renderList();
+            });
+          });
+        };
+
+        renderList();
+      },
+    );
+  }
+
+  private renderOrderActions(container: HTMLElement): void {
+    if (this.propertyOrder.length === 0) return;
+
+    const actionsEl = container.createDiv({ cls: "bpm-actions" });
+
+    const previewBtn = actionsEl.createEl("button", {
+      text: "Preview",
+      cls: "bpm-btn",
+    });
+    previewBtn.addEventListener("click", () => void this.runOrderPreview());
+
+    const applyBtn = actionsEl.createEl("button", {
+      text: "Apply",
+      cls: "bpm-btn bpm-btn-cta",
+    });
+    applyBtn.addEventListener("click", () => void this.runOrderApply());
+  }
+
+  private async runOrderPreview(): Promise<void> {
+    try {
+      const result = await executeReorder(
+        this.app,
+        this.orderFiles,
+        this.propertyOrder,
+      );
+      const commandCount = result.macroCommand.getCommands().length;
+
+      if (commandCount === 0) {
+        new Notice(
+          "No files need reordering — all already match the desired order.",
+        );
+      } else {
+        new Notice(`${commandCount} file(s) would be reordered.`);
+      }
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      new Notice(`Preview failed: ${message}`);
+    }
+  }
+
+  private async runOrderApply(): Promise<void> {
+    try {
+      const result = await executeReorder(
+        this.app,
+        this.orderFiles,
+        this.propertyOrder,
+      );
+
+      if (result.macroCommand.isEmpty()) {
+        new Notice("No files need reordering.");
+        return;
+      }
+
+      const { propertyConcurrency } = this.settingsStore.currentSettings;
+      const commands = result.macroCommand.getCommands();
+
+      const progressModal = new ProgressModal(
+        this.app,
+        commands.length,
+        "Reordering properties",
+      );
+      this.forceClose();
+      progressModal.open();
+
+      const { executed, errors: execErrors } =
+        await executeCommandsConcurrently(
+          commands,
+          propertyConcurrency,
+          (completed) => progressModal.updateProgress(completed),
+        );
+
+      if (executed.length === 0) {
+        progressModal.showError("No changes applied — all operations failed.");
+        return;
+      }
+
+      const executedMacro = MacroCommand.fromExecuted(executed);
+      this.commandManager.registerExecutedCommand(executedMacro);
+
+      const runId = `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+      this.historyStore.add({
+        type: "reorder",
+        id: runId,
+        timestamp: new Date(),
+        scope: this.operationScope,
+        scopePath: this.folderPath,
+        includeSubfolders: this.includeSubfolders,
+        fileCount: result.fileCount,
+        reorderedFileCount: executed.length,
+        macroCommand: executedMacro,
+        undone: false,
+      });
+
+      progressModal.showComplete(executed.length, execErrors.length);
+
+      new Notice(`Reordered properties in ${executed.length} file(s).`);
+
+      if (execErrors.length > 0) {
+        new Notice(`${execErrors.length} file(s) had errors and were skipped.`);
+      }
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      new Notice(`Apply failed: ${message}`);
+    }
   }
 
   private renderActions(container: HTMLElement): void {

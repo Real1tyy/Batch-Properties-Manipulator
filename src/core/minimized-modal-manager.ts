@@ -6,7 +6,7 @@ import type { HistoryStore } from "./history-store";
 import type { SettingsStore } from "./settings-store";
 import { BatchOperationModal } from "../components/modals/batch-operation-modal";
 
-type ModalMode = "properties" | "deleteFiles";
+type ModalMode = "properties" | "deleteFiles" | "orderProperties";
 
 export interface MinimizedBatchModalState {
   mode: ModalMode;

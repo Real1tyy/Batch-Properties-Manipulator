@@ -19,6 +19,7 @@ const sidebars: SidebarsConfig = {
         "features/property-analysis",
         "features/edit-properties",
         "features/delete-files",
+        "features/property-ordering",
         "features/preview-and-diff",
         "features/undo-redo",
         "features/history",

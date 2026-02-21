@@ -10,6 +10,8 @@ All notable changes to Batch Properties Manipulator will be documented here.
 
 ## 0.3.0 - 2026-02-21
 
+- **Property ordering**: A new "Order Properties" tab lets you reorder frontmatter keys across files in bulk. Analyze matched files to see the aggregated property order, rearrange with arrow buttons, preview the impact, and apply — values stay unchanged, only key order is updated. Fully undoable. [Learn more →](./features/property-ordering)
+
 - **Configurable file list page size**: Control how many files are shown per page in file lists via Settings → General → Display. Adjustable from 10 to 500 (default: 50). [Learn more →](./configuration)
 
 - **History undo/redo tracking**: The operation history modal now tracks undo state per entry — undone operations show a "Redo" button instead of "Undo", with a visual dimmed style. Only the most recent actionable entry is enabled (stack semantics). Adding a new operation discards any undone entries. Undo/redo from the command palette also stays in sync. [Learn more →](./features/history)

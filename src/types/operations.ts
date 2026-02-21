@@ -62,4 +62,9 @@ export interface FileDeleteRun extends BaseRun {
   deletedFilePaths: string[];
 }
 
-export type HistoryRun = OperationRun | FileDeleteRun;
+export interface ReorderRun extends BaseRun {
+  type: "reorder";
+  reorderedFileCount: number;
+}
+
+export type HistoryRun = OperationRun | FileDeleteRun | ReorderRun;
