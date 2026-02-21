@@ -1,6 +1,14 @@
 import { z } from "zod";
 import { SETTINGS_DEFAULTS } from "../constants";
 
+export const CustomPromptSchema = z.object({
+  id: z.string(),
+  title: z.string(),
+  content: z.string(),
+});
+
+export type CustomPrompt = z.infer<typeof CustomPromptSchema>;
+
 export const BatchPropertiesManipulatorSettingsSchema = z.object({
   historyLimit: z
     .number()
@@ -23,6 +31,7 @@ export const BatchPropertiesManipulatorSettingsSchema = z.object({
   openaiApiKeySecretName: z.string().default(""),
   anthropicApiKeySecretName: z.string().default(""),
   aiModel: z.string().default(SETTINGS_DEFAULTS.DEFAULT_MODEL),
+  customPrompts: z.array(CustomPromptSchema).default([]),
 });
 
 export type BatchPropertiesManipulatorSettings = z.infer<

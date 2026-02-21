@@ -504,11 +504,21 @@ export async function fillFormWithAI(
   currentFolderPath: string,
   currentIncludeSubfolders: boolean,
   onProgress?: (progress: AIFillProgress) => void,
+  customPrompts?: Array<{ title: string; content: string }>,
 ): Promise<AIFormFillerResult> {
   if (!userPrompt.trim()) {
     throw new AIFormFillerError(
       "Please enter a description of what you want to do.",
     );
+  }
+
+  // Build enriched prompt with custom context prepended
+  let enrichedPrompt = userPrompt;
+  if (customPrompts && customPrompts.length > 0) {
+    const contextBlock = customPrompts
+      .map((p) => `### ${p.title}\n${p.content}`)
+      .join("\n\n");
+    enrichedPrompt = `## Custom Context\n${contextBlock}\n\n---\nUser request: ${userPrompt}`;
   }
 
   // Step 1: Resolve target directory (skips AI call when directory is already set)
@@ -522,7 +532,7 @@ export async function fillFormWithAI(
     apiKey,
     model,
     provider,
-    userPrompt,
+    enrichedPrompt,
     currentFolderPath,
     currentIncludeSubfolders,
   );
@@ -551,7 +561,7 @@ export async function fillFormWithAI(
       stage2SystemPrompt,
       STAGE2_JSON_SCHEMA as Record<string, unknown>,
       "batch_operation",
-      userPrompt,
+      enrichedPrompt,
     );
   } catch (error) {
     if (error instanceof AIFormFillerError) {

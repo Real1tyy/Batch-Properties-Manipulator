@@ -7,6 +7,7 @@ import { type App, PluginSettingTab } from "obsidian";
 import type { SettingsStore } from "../core/settings-store";
 import type { BatchPropertiesManipulatorSettingsSchema } from "../types/settings";
 import type BatchPropertiesManipulatorPlugin from "../main";
+import { AISettingsPage } from "./pages/ai-page";
 import { GeneralSettingsPage } from "./pages/general-page";
 import { StatisticsPage } from "./pages/statistics-page";
 
@@ -25,6 +26,7 @@ export class BatchPropertiesManipulatorSettingsTab extends PluginSettingTab {
     >(settingsStore);
     const sections: SettingsSection[] = [
       new GeneralSettingsPage(plugin, ui),
+      new AISettingsPage(plugin, ui),
       new StatisticsPage(app),
     ];
 

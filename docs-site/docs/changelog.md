@@ -10,6 +10,8 @@ All notable changes to Batch Properties Manipulator will be documented here.
 
 ## 0.3.0 - 2026-02-21
 
+- **Custom AI Prompts**: Define reusable context snippets in Settings → AI → Custom Prompts, then toggle them on as pill-shaped chips in the AI Assistant section of the batch modal. Selected prompts are automatically prepended to your request so the AI understands your vault's terminology without re-explaining it each time. [Learn more →](./features/ai-assistant#custom-prompts)
+
 - **Improved chart colors**: The pie chart now uses a curated palette of 20 visually distinct colors instead of basic sequential hues, providing much better variety and readability. [Learn more →](./configuration#properties)
 
 - **Collapsible properties table**: The properties table in the Statistics tab can now be collapsed and expanded, matching the existing chart toggle behavior. [Learn more →](./configuration#properties)

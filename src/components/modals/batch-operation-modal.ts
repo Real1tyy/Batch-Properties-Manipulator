@@ -98,6 +98,7 @@ export class BatchOperationModal extends Modal {
   private deleteConfirmActive = false;
 
   private aiPromptText = "";
+  private selectedPromptIds = new Set<string>();
 
   private pendingRestoreState: MinimizedBatchModalState | null = null;
   private isClosingForReal = false;
@@ -395,6 +396,26 @@ export class BatchOperationModal extends Modal {
       cls: "bpm-hint",
     });
 
+    const customPrompts = this.settingsStore.currentSettings.customPrompts;
+    if (customPrompts.length > 0) {
+      const chipsRow = body.createDiv({ cls: "bpm-prompt-chips" });
+      for (const prompt of customPrompts) {
+        const chip = chipsRow.createEl("button", {
+          text: prompt.title,
+          cls: `bpm-prompt-chip${this.selectedPromptIds.has(prompt.id) ? " bpm-prompt-chip-active" : ""}`,
+        });
+        chip.addEventListener("click", () => {
+          if (this.selectedPromptIds.has(prompt.id)) {
+            this.selectedPromptIds.delete(prompt.id);
+            chip.removeClass("bpm-prompt-chip-active");
+          } else {
+            this.selectedPromptIds.add(prompt.id);
+            chip.addClass("bpm-prompt-chip-active");
+          }
+        });
+      }
+    }
+
     const inputRow = body.createDiv({ cls: "bpm-ai-input-row" });
 
     const textarea = inputRow.createEl("textarea", {
@@ -434,6 +455,10 @@ export class BatchOperationModal extends Modal {
       };
 
       try {
+        const selectedPrompts = this.settingsStore.currentSettings.customPrompts
+          .filter((p) => this.selectedPromptIds.has(p.id))
+          .map((p) => ({ title: p.title, content: p.content }));
+
         const result = await fillFormWithAI(
           this.app,
           resolved.apiKey,
@@ -443,6 +468,7 @@ export class BatchOperationModal extends Modal {
           this.folderPath,
           this.includeSubfolders,
           onProgress,
+          selectedPrompts.length > 0 ? selectedPrompts : undefined,
         );
         this.pushSnapshot();
         this.applyAIResult(result);

@@ -58,6 +58,38 @@ This two-step approach means the AI works with your vault's actual structure and
 | "Add tags 'review' and 'important' to files in Daily/ that contain TODO" | Scope: `Daily/`, Content filter: `includes('TODO')`, Set: `tags` → list `["review", "important"]` (append) |
 | "Rename property 'category' to 'type' for everything in the vault"       | Transform: JS code that copies `category` to `type` and deletes `category`                                 |
 
+## Custom Prompts
+
+Custom prompts let you define reusable context snippets that get prepended to your AI requests. This is useful when your vault uses domain-specific terminology that the AI wouldn't know about otherwise.
+
+### Defining Custom Prompts
+
+1. Open Settings → **Batch Properties Manipulator** → **AI**.
+2. Scroll to the **Custom Prompts** section.
+3. Click **+ Add Prompt**.
+4. Enter a **Title** (short label shown as a chip) and **Content** (the context the AI should know).
+5. Click **Save**.
+
+You can edit or delete existing prompts at any time from the same settings page.
+
+### Using Custom Prompts
+
+1. Open the batch operations modal.
+2. In the **AI Assistant** section, you'll see pill-shaped chips for each custom prompt.
+3. Click a chip to toggle it on (highlighted) or off.
+4. Type your request in the text area and click **Fill Form**.
+5. The selected prompts' content is automatically prepended to your request, giving the AI the context it needs.
+
+You can select multiple prompts at once — all selected contexts are combined.
+
+### Examples
+
+| Title          | Content                                                                                            | Use case                                                                         |
+| -------------- | -------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
+| All-day events | Events with a `date` property and `allDay` property set to `true`.                                 | "Set status to done for all-day events" — AI knows which properties to filter on |
+| Project files  | Files in the `Projects/` folder with a `type` property set to `"project"` and a `status` property. | "Archive completed projects" — AI understands your project structure             |
+| Weekly reviews | Notes whose filename starts with "Weekly Review" and have a `weekNumber` property.                 | "Add a summary property to all weekly reviews"                                   |
+
 ## Privacy
 
 - Your vault's **directory structure** (folder names only, not file names or contents) is sent to the AI in the first step.
