@@ -10,7 +10,7 @@ All notable changes to Batch Properties Manipulator will be documented here.
 
 ## 0.3.0 - 2026-02-21
 
-- **Property ordering**: A new "Order Properties" tab lets you reorder frontmatter keys across files in bulk. Analyze matched files to see the aggregated property order, rearrange with arrow buttons, preview the impact, and apply — values stay unchanged, only key order is updated. Fully undoable. [Learn more →](./features/property-ordering)
+- **Property ordering**: A new "Order Properties" tab lets you reorder frontmatter keys across files in bulk. Analyze matched files to see the aggregated property order, rearrange with drag-and-drop or arrow buttons (including move-to-top/bottom), preview the impact, and apply — values stay unchanged, only key order is updated. Fully undoable. [Learn more →](./features/property-ordering)
 
 - **Configurable file list page size**: Control how many files are shown per page in file lists via Settings → General → Display. Adjustable from 10 to 500 (default: 50). [Learn more →](./configuration)
 

@@ -909,6 +909,8 @@
 	display: flex;
 	flex-direction: column;
 	gap: 4px;
+	max-height: 400px;
+	overflow-y: auto;
 }
 
 .bpm-order-item {
@@ -919,6 +921,29 @@
 	border: 1px solid var(--background-modifier-border);
 	border-radius: 4px;
 	background: var(--background-secondary);
+	cursor: grab;
+	transition: background 0.1s, border-color 0.1s, opacity 0.15s;
+}
+
+.bpm-order-item:active {
+	cursor: grabbing;
+}
+
+.bpm-order-item-dragging {
+	opacity: 0.4;
+}
+
+.bpm-order-item-drag-over {
+	border-color: var(--interactive-accent);
+	background: var(--background-modifier-hover);
+}
+
+.bpm-order-item-drag-handle {
+	color: var(--text-faint);
+	cursor: grab;
+	font-size: 14px;
+	line-height: 1;
+	user-select: none;
 }
 
 .bpm-order-item-index {
