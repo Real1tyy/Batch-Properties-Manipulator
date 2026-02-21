@@ -28,6 +28,12 @@ export const BatchPropertiesManipulatorSettingsSchema = z.object({
     .min(1)
     .max(20)
     .default(SETTINGS_DEFAULTS.DELETION_CONCURRENCY),
+  fileListPageSize: z
+    .number()
+    .int()
+    .min(10)
+    .max(500)
+    .default(SETTINGS_DEFAULTS.FILE_LIST_PAGE_SIZE),
   openaiApiKeySecretName: z.string().default(""),
   anthropicApiKeySecretName: z.string().default(""),
   aiModel: z.string().default(SETTINGS_DEFAULTS.DEFAULT_MODEL),

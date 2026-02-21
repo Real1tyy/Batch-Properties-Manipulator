@@ -29,8 +29,6 @@ import { AI_DEFAULTS, PLUGIN_ID } from "../../constants";
 import { DiffModal } from "./diff-modal";
 import { ProgressModal } from "./progress-modal";
 
-const FILE_LIST_PAGE_SIZE = 50;
-
 type ModalMode = "properties" | "deleteFiles";
 
 interface SetPairState {
@@ -871,7 +869,10 @@ export class BatchOperationModal extends Modal {
     copyable: boolean,
   ): void {
     const listEl = container.createDiv({ cls: "bpm-file-list" });
-    let visibleCount = Math.min(FILE_LIST_PAGE_SIZE, paths.length);
+    let visibleCount = Math.min(
+      this.settingsStore.currentSettings.fileListPageSize,
+      paths.length,
+    );
 
     const renderItems = () => {
       listEl.empty();
@@ -897,7 +898,7 @@ export class BatchOperationModal extends Modal {
         });
         loadMoreBtn.addEventListener("click", () => {
           visibleCount = Math.min(
-            visibleCount + FILE_LIST_PAGE_SIZE,
+            visibleCount + this.settingsStore.currentSettings.fileListPageSize,
             paths.length,
           );
           renderItems();

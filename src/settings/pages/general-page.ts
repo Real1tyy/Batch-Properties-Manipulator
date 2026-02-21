@@ -26,6 +26,7 @@ export class GeneralSettingsPage implements SettingsSection {
   display(containerEl: HTMLElement): void {
     this.addHistorySettings(containerEl);
     this.addConcurrencySettings(containerEl);
+    this.addDisplaySettings(containerEl);
     this.addActions(containerEl);
   }
 
@@ -61,6 +62,19 @@ export class GeneralSettingsPage implements SettingsSection {
       min: 1,
       max: 20,
       step: 1,
+    });
+  }
+
+  private addDisplaySettings(containerEl: HTMLElement): void {
+    new Setting(containerEl).setName("Display").setHeading();
+
+    this.ui.addSlider(containerEl, {
+      key: "fileListPageSize",
+      name: "File list page size",
+      desc: "Number of files to show per page in file lists (10–500)",
+      min: 10,
+      max: 500,
+      step: 10,
     });
   }
 
