@@ -1,22 +1,15 @@
-import { Modal } from "obsidian";
+import { Modal, Notice } from "obsidian";
 import type { App } from "obsidian";
 import type { HistoryRun } from "../../types";
-import type { CommandManager } from "@real1ty-obsidian-plugins";
 import type { HistoryStore } from "../../core/history-store";
 import { DiffModal } from "./diff-modal";
 
 export class HistoryModal extends Modal {
   private historyStore: HistoryStore;
-  private commandManager: CommandManager;
 
-  constructor(
-    app: App,
-    historyStore: HistoryStore,
-    commandManager: CommandManager,
-  ) {
+  constructor(app: App, historyStore: HistoryStore) {
     super(app);
     this.historyStore = historyStore;
-    this.commandManager = commandManager;
   }
 
   onOpen(): void {
@@ -47,7 +40,9 @@ export class HistoryModal extends Modal {
   }
 
   private renderRun(container: HTMLElement, run: HistoryRun): void {
-    const row = container.createDiv({ cls: "bpm-history-row" });
+    const row = container.createDiv({
+      cls: `bpm-history-row${run.undone ? " bpm-history-row-undone" : ""}`,
+    });
 
     const info = row.createDiv({ cls: "bpm-history-info" });
 
@@ -70,6 +65,10 @@ export class HistoryModal extends Modal {
       });
     }
 
+    if (run.undone) {
+      info.createEl("div", { cls: "bpm-history-undone-label", text: "Undone" });
+    }
+
     const actions = row.createDiv({ cls: "bpm-history-actions" });
 
     if (run.type === "properties") {
@@ -82,16 +81,41 @@ export class HistoryModal extends Modal {
       });
     }
 
-    const undoBtn = actions.createEl("button", {
-      text: "Undo",
-      cls: "bpm-btn bpm-btn-warning",
-    });
-    undoBtn.addEventListener("click", async () => {
-      const success = await this.commandManager.undo();
-      if (success) {
-        this.render();
-      }
-    });
+    if (run.undone) {
+      const redoBtn = actions.createEl("button", {
+        text: "Redo",
+        cls: "bpm-btn bpm-btn-cta",
+      });
+      redoBtn.addEventListener("click", async () => {
+        try {
+          await run.macroCommand.execute();
+          this.historyStore.markRedone(run.id);
+          new Notice("Batch operation redone.");
+          this.render();
+        } catch {
+          new Notice("Redo failed.");
+        }
+      });
+    } else {
+      const undoBtn = actions.createEl("button", {
+        text: "Undo",
+        cls: "bpm-btn bpm-btn-warning",
+      });
+      undoBtn.addEventListener("click", async () => {
+        try {
+          if (run.macroCommand.canUndo && !(await run.macroCommand.canUndo())) {
+            new Notice("Cannot undo: state has changed.");
+            return;
+          }
+          await run.macroCommand.undo();
+          this.historyStore.markUndone(run.id);
+          new Notice("Batch operation undone.");
+          this.render();
+        } catch {
+          new Notice("Undo failed.");
+        }
+      });
+    }
   }
 
   onClose(): void {

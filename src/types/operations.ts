@@ -49,6 +49,7 @@ export interface BaseRun {
   includeSubfolders: boolean;
   fileCount: number;
   macroCommand: MacroCommand;
+  undone: boolean;
 }
 
 export interface OperationRun extends BaseRun {

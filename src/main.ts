@@ -66,7 +66,7 @@ export default class BatchPropertiesManipulatorPlugin extends Plugin {
   }
 
   openHistoryModal(): void {
-    new HistoryModal(this.app, this.historyStore, this.commandManager).open();
+    new HistoryModal(this.app, this.historyStore).open();
   }
 
   private registerCommands(): void {

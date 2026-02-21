@@ -1496,6 +1496,7 @@ export class BatchOperationModal extends Modal {
         fileCount: result.fileCount,
         diffs: result.diffs,
         macroCommand: executedMacro,
+        undone: false,
       });
 
       const totalErrors = result.errors.length + execErrors.length;
@@ -1563,6 +1564,7 @@ export class BatchOperationModal extends Modal {
       fileCount: this.matchedFiles.length,
       deletedFilePaths: deletedPaths,
       macroCommand: executedMacro,
+      undone: false,
     });
 
     progressModal.showComplete(executed.length, errors.length);

@@ -28,6 +28,20 @@ export class HistoryStore {
     return [...this.runs];
   }
 
+  markUndone(id: string): void {
+    const run = this.runs.find((r) => r.id === id);
+    if (run) {
+      run.undone = true;
+    }
+  }
+
+  markRedone(id: string): void {
+    const run = this.runs.find((r) => r.id === id);
+    if (run) {
+      run.undone = false;
+    }
+  }
+
   clear(): void {
     this.runs = [];
   }

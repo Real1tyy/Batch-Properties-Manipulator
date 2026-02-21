@@ -594,6 +594,18 @@
 	gap: 6px;
 }
 
+/* History undone state */
+.bpm-history-row-undone {
+	opacity: 0.6;
+}
+
+.bpm-history-undone-label {
+	font-size: 11px;
+	font-weight: 600;
+	color: var(--text-muted);
+	font-style: italic;
+}
+
 /* Hover preview above modal */
 .hover-popover.hover-popover {
 	z-index: var(--layer-notice);
