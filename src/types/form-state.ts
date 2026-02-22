@@ -19,6 +19,7 @@ export function createDefaultSetPair(): SetPairState {
     listValues: [""],
     listMode: "replace",
     objectValue: "",
+    transformExpression: "",
   };
 }
 
@@ -32,6 +33,7 @@ export function createDefaultSetAction(): PropertySetAction {
     listValues: [""],
     listMode: "replace",
     objectValue: "",
+    transformExpression: "",
   };
 }
 
@@ -47,5 +49,4 @@ export interface MinimizedBatchModalState {
   }>;
   propertyActions?: Array<{ key: string; action: PropertyAction }>;
   setPairs: SetPairState[];
-  transformCode: string;
 }

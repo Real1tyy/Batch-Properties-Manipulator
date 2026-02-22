@@ -26,6 +26,7 @@ export interface AnalysisPanelOptions {
     key: string,
     existingSetAction: (PropertyAction & { type: "set" }) | null,
   ) => void;
+  onOpenTransformModal: (key: string, currentExpression: string | null) => void;
 }
 
 export interface AnalysisPanelRefs {
@@ -47,6 +48,7 @@ export function renderAnalysisPanel(
     hoverParent,
     onPropertyAction,
     onOpenSetModal,
+    onOpenTransformModal,
   } = options;
 
   let propertiesTbodyEl: HTMLElement | null = null;
@@ -103,6 +105,9 @@ export function renderAnalysisPanel(
         } else if (action.type === "delete") {
           actionCell.setText("Delete");
           actionCell.addClass("bpm-prop-action-delete");
+        } else if (action.type === "transform") {
+          actionCell.setText(`ƒ ${action.expression}`);
+          actionCell.addClass("bpm-prop-action-transform");
         } else {
           actionCell.setText(`Set: ${formatSetActionPreview(action)}`);
           actionCell.addClass("bpm-prop-action-set");
@@ -116,6 +121,7 @@ export function renderAnalysisPanel(
             propertyActions,
             onPropertyAction,
             onOpenSetModal,
+            onOpenTransformModal,
           );
         });
       }
@@ -213,7 +219,7 @@ function renderAnalysisProperties(
       if (isPropertiesMode) {
         body.createEl("p", {
           cls: "bpm-hint",
-          text: "Right-click a property to delete it, set a value, or clear an action.",
+          text: "Right-click a property to delete it, set a value, transform it, or clear an action.",
         });
       }
 
@@ -248,6 +254,7 @@ function showPropertyContextMenu(
     key: string,
     existingSetAction: (PropertyAction & { type: "set" }) | null,
   ) => void,
+  onOpenTransformModal: (key: string, currentExpression: string | null) => void,
 ): void {
   const menu = new Menu();
   const currentAction = propertyActions.get(key);
@@ -273,6 +280,17 @@ function showPropertyContextMenu(
         const existingSet =
           currentAction?.type === "set" ? currentAction : null;
         onOpenSetModal(key, existingSet);
+      });
+  });
+
+  menu.addItem((item) => {
+    item
+      .setTitle("Transform...")
+      .setIcon("code")
+      .onClick(() => {
+        const existingExpr =
+          currentAction?.type === "transform" ? currentAction.expression : null;
+        onOpenTransformModal(key, existingExpr);
       });
   });
 

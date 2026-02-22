@@ -74,7 +74,7 @@ This two-step approach means the AI works with your vault's actual structure and
 | "Set status to published for all draft notes in Projects/"               | Scope: `Projects/`, Frontmatter filter: `status === 'draft'`, Set: `status` → `"published"`                |
 | "Delete the deprecated tag from all files"                               | Delete: `deprecated` (entire property)                                                                     |
 | "Add tags 'review' and 'important' to files in Daily/ that contain TODO" | Scope: `Daily/`, Content filter: `includes('TODO')`, Set: `tags` → list `["review", "important"]` (append) |
-| "Rename property 'category' to 'type' for everything in the vault"       | Transform: JS code that copies `category` to `type` and deletes `category`                                 |
+| "Set total to the sum of readCount and listenCount"                      | Set: `total` with transform expression `readCount + listenCount`                                           |
 
 ## Custom Prompts
 

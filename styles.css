@@ -448,6 +448,18 @@
 	resize: vertical;
 }
 
+/* Transform expression input */
+.bpm-transform-expression-input {
+	width: 100%;
+	font-family: var(--font-monospace);
+	font-size: 13px;
+	padding: 4px 8px;
+	border: 1px solid var(--background-modifier-border);
+	border-radius: 4px;
+	background: var(--background-primary);
+	color: var(--text-normal);
+}
+
 /* Actions bar */
 .bpm-actions {
 	display: flex;
@@ -1001,6 +1013,9 @@
 .bpm-prop-action {
 	white-space: nowrap;
 	min-width: 80px;
+	max-width: 200px;
+	overflow: hidden;
+	text-overflow: ellipsis;
 }
 
 .bpm-prop-action-none {
@@ -1013,6 +1028,12 @@
 }
 
 .bpm-prop-action-set {
+	color: var(--text-accent);
+	font-family: var(--font-monospace);
+	font-size: 11px;
+}
+
+.bpm-prop-action-transform {
 	color: var(--text-accent);
 	font-family: var(--font-monospace);
 	font-size: 11px;

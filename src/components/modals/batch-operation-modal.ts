@@ -40,10 +40,8 @@ import {
 } from "../widgets/scope-section";
 import { renderAnalysisPanel } from "../widgets/analysis-panel";
 import type { AnalysisPanelRefs } from "../widgets/analysis-panel";
-import {
-  renderEditPropertiesSection,
-  renderTransformSection,
-} from "../widgets/edit-properties-section";
+import { renderEditPropertiesSection } from "../widgets/edit-properties-section";
+import { TransformPropertyModal } from "./transform-property-modal";
 import {
   renderDeleteFilesSection,
   renderDeleteFilesActions,
@@ -66,7 +64,6 @@ export class BatchOperationModal extends Modal {
 
   private propertyActions = new Map<string, PropertyAction>();
   private setPairs: SetPairState[] = [createDefaultSetPair()];
-  private transformCode = "";
 
   private analysisResult: AnalysisResult | null = null;
   private analysisPanelEl: HTMLElement | null = null;
@@ -349,15 +346,6 @@ export class BatchOperationModal extends Modal {
         pushSnapshot: () => this.pushSnapshot(),
         debouncedSnapshot: () => this.debouncedSnapshot(),
       });
-      renderTransformSection({
-        container: contentEl,
-        transformCode: this.transformCode,
-        collapsedSections: this.collapsedSections,
-        onTransformCodeChange: (code) => {
-          this.transformCode = code;
-        },
-        debouncedSnapshot: () => this.debouncedSnapshot(),
-      });
       this.renderActions(contentEl);
     } else if (this.mode === "orderProperties") {
       renderOrderingSection({
@@ -423,6 +411,18 @@ export class BatchOperationModal extends Modal {
           this.analysisPanelRefs?.rerenderRows();
         }).open();
       },
+      onOpenTransformModal: (key, currentExpression) => {
+        new TransformPropertyModal(
+          this.app,
+          key,
+          currentExpression,
+          (expression) => {
+            this.pushSnapshot();
+            this.propertyActions.set(key, { type: "transform", expression });
+            this.analysisPanelRefs?.rerenderRows();
+          },
+        ).open();
+      },
     });
   }
 
@@ -450,7 +450,6 @@ export class BatchOperationModal extends Modal {
     this.filter = { ...EMPTY_FILTER };
     this.propertyActions.clear();
     this.setPairs = [createDefaultSetPair()];
-    this.transformCode = "";
     this.analysisResult = null;
     this.matchedFiles = [];
     this.deleteConfirmActive = false;
@@ -481,7 +480,6 @@ export class BatchOperationModal extends Modal {
       filter: { ...this.filter },
       propertyActions,
       setPairs: this.setPairs.map((sp) => structuredClone(sp)),
-      transformCode: this.transformCode,
     };
   }
 
@@ -510,7 +508,6 @@ export class BatchOperationModal extends Modal {
     }
 
     this.setPairs = state.setPairs.map((sp) => structuredClone(sp));
-    this.transformCode = state.transformCode;
   }
 
   // ── Undo / Redo ─────────────────────────────────────────────────────
@@ -609,14 +606,17 @@ export class BatchOperationModal extends Modal {
         ? result.setProperties.map((sp) => {
             const pair = createDefaultSetPair();
             pair.key = sp.key;
-            pair.valueType = sp.valueType;
-            pair.listMode = sp.listMode;
-            VALUE_TYPE_CONFIG[sp.valueType].parseAI(sp.value, pair);
+            if (sp.transformExpression) {
+              pair.valueType = "transform";
+              pair.transformExpression = sp.transformExpression;
+            } else {
+              pair.valueType = sp.valueType;
+              pair.listMode = sp.listMode;
+              VALUE_TYPE_CONFIG[sp.valueType].parseAI(sp.value, pair);
+            }
             return pair;
           })
         : [createDefaultSetPair()];
-
-    this.transformCode = result.transformCode;
 
     this.analysisResult = null;
     this.matchedFiles = [];
@@ -659,16 +659,24 @@ export class BatchOperationModal extends Modal {
           analyzedKeys.has(pair.key.trim()) &&
           !this.propertyActions.has(pair.key.trim())
         ) {
-          this.propertyActions.set(pair.key.trim(), {
-            type: "set",
-            valueType: pair.valueType,
-            stringValue: pair.stringValue,
-            numberValue: pair.numberValue,
-            booleanValue: pair.booleanValue,
-            listValues: [...pair.listValues],
-            listMode: pair.listMode,
-            objectValue: pair.objectValue,
-          });
+          if (pair.valueType === "transform") {
+            this.propertyActions.set(pair.key.trim(), {
+              type: "transform",
+              expression: pair.transformExpression,
+            });
+          } else {
+            this.propertyActions.set(pair.key.trim(), {
+              type: "set",
+              valueType: pair.valueType,
+              stringValue: pair.stringValue,
+              numberValue: pair.numberValue,
+              booleanValue: pair.booleanValue,
+              listValues: [...pair.listValues],
+              listMode: pair.listMode,
+              objectValue: pair.objectValue,
+              transformExpression: pair.transformExpression,
+            });
+          }
         } else {
           remaining.push(pair);
         }
@@ -705,7 +713,6 @@ export class BatchOperationModal extends Modal {
       filter: this.filter,
       propertyActions: this.propertyActions,
       setPairs: this.setPairs,
-      transformCode: this.transformCode,
     });
   }
 
@@ -716,7 +723,6 @@ export class BatchOperationModal extends Modal {
       filter: this.filter,
       propertyActions: this.propertyActions,
       setPairs: this.setPairs,
-      transformCode: this.transformCode,
     });
   }
 

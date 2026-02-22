@@ -127,6 +127,18 @@ const WIDGET_RENDERERS: Record<ValueType, WidgetRenderer> = {
       onChange();
     });
   },
+  transform: (container, state, onChange) => {
+    const input = container.createEl("input", {
+      type: "text",
+      placeholder: "readCount + listenCount",
+      cls: "bpm-transform-expression-input",
+    });
+    input.value = state.transformExpression;
+    input.addEventListener("input", () => {
+      state.transformExpression = input.value;
+      onChange();
+    });
+  },
 };
 
 export function renderValueWidget(

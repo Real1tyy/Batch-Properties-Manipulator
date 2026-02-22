@@ -72,7 +72,7 @@ export const STAGE2_JSON_SCHEMA = {
           value: {
             type: "string",
             description:
-              'The value as a string. For number: "42". For boolean: "true"/"false". For list: JSON array string \'["a","b"]\'. For date: "2024-01-15". For datetime: "2024-01-15T09:00". For object: JSON string. For string: the literal value.',
+              'The value as a string. For number: "42". For boolean: "true"/"false". For list: JSON array string \'["a","b"]\'. For date: "2024-01-15". For datetime: "2024-01-15T09:00". For object: JSON string. For string: the literal value. Empty string if using transformExpression instead.',
           },
           listMode: {
             type: "string",
@@ -80,15 +80,21 @@ export const STAGE2_JSON_SCHEMA = {
             description:
               "For list values: 'replace' overwrites, 'append' adds to existing.",
           },
+          transformExpression: {
+            type: "string",
+            description:
+              "Expression evaluated per-file with all frontmatter properties available as variables. Use instead of value when the result depends on other properties. e.g., 'readCount + listenCount'. Empty string if using a literal value.",
+          },
         },
-        required: ["key", "valueType", "value", "listMode"],
+        required: [
+          "key",
+          "valueType",
+          "value",
+          "listMode",
+          "transformExpression",
+        ],
         additionalProperties: false,
       },
-    },
-    transformCode: {
-      type: "string",
-      description:
-        "JavaScript function body that receives `properties` (object) and must return the modified object. Empty string if not needed.",
     },
   },
   required: [
@@ -97,7 +103,6 @@ export const STAGE2_JSON_SCHEMA = {
     "contentFilter",
     "deleteProperties",
     "setProperties",
-    "transformCode",
   ],
   additionalProperties: false,
 };
@@ -139,20 +144,18 @@ Array of objects:
   - date: "2024-01-15"
   - datetime: "2024-01-15T09:00"
   - object: JSON string, e.g. '{"nested":"value"}'
+  - Empty string "" if using transformExpression instead
 - \`listMode\`: "replace" (overwrite) or "append" (add to existing). Only relevant for list type; use "replace" as default for non-list types.
-
-## Transform (JavaScript)
-- \`transformCode\`: JavaScript function body that receives \`properties\` (an object) and must return the modified object.
-- Example: properties.title = properties.title?.toUpperCase(); return properties;
-- Use empty string "" if not needed.
+- \`transformExpression\`: An expression evaluated per-file with all frontmatter properties available as variables. Use this instead of \`value\` when the property's new value depends on other properties. Example: "readCount + listenCount + watchedCount". Leave as empty string "" when using a literal value.
 
 ## Rules
-1. Prefer simple delete/set operations over transforms when possible.
-2. Use empty strings and empty arrays for unused fields.
-3. Only set fields that the user's request requires.
-4. Do not invent filter conditions the user didn't ask for.
-5. When the user says "all files" or "everything", use no filters.
-6. The user's description of property names may not match exactly — find the closest match from the property analysis above.
+1. Prefer simple delete/set operations with literal values when possible.
+2. Use \`transformExpression\` only when the new value depends on other properties.
+3. Use empty strings and empty arrays for unused fields.
+4. Only set fields that the user's request requires.
+5. Do not invent filter conditions the user didn't ask for.
+6. When the user says "all files" or "everything", use no filters.
+7. The user's description of property names may not match exactly — find the closest match from the property analysis above.
 
 ## Examples
 
@@ -183,10 +186,10 @@ Response:
       "key": "status",
       "valueType": "string",
       "value": "reviewed",
-      "listMode": "replace"
+      "listMode": "replace",
+      "transformExpression": ""
     }
-  ],
-  "transformCode": ""
+  ]
 }
 \`\`\`
 
@@ -209,16 +212,45 @@ Response:
       "key": "priority",
       "valueType": "number",
       "value": "1",
-      "listMode": "replace"
+      "listMode": "replace",
+      "transformExpression": ""
     },
     {
       "key": "reviewed",
       "valueType": "boolean",
       "value": "true",
-      "listMode": "replace"
+      "listMode": "replace",
+      "transformExpression": ""
     }
-  ],
-  "transformCode": ""
+  ]
+}
+\`\`\`
+
+**Example 3**
+Property analysis context:
+- readCount (20 files, values vary)
+- listenCount (20 files, values vary)
+- watchedCount (15 files, values vary)
+- total (10 files, values vary)
+
+User request: "Set total to the sum of readCount, listenCount, and watchedCount"
+
+Response:
+\`\`\`json
+{
+  "filenameFilter": "",
+  "frontmatterFilter": "",
+  "contentFilter": "",
+  "deleteProperties": [],
+  "setProperties": [
+    {
+      "key": "total",
+      "valueType": "number",
+      "value": "",
+      "listMode": "replace",
+      "transformExpression": "readCount + listenCount + watchedCount"
+    }
+  ]
 }
 \`\`\``;
 }

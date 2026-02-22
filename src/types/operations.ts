@@ -8,7 +8,8 @@ export type ValueType =
   | "list"
   | "date"
   | "datetime"
-  | "object";
+  | "object"
+  | "transform";
 export type ListMode = "replace" | "append";
 export type DeleteMode = "property" | "values";
 
@@ -27,12 +28,7 @@ export interface SetOp {
   listMode: ListMode;
 }
 
-export interface TransformOp {
-  type: "transform";
-  code: string;
-}
-
-export type Operation = DeleteOp | SetOp | TransformOp;
+export type Operation = DeleteOp | SetOp;
 
 export type OperationScope = "folder" | "vault";
 
@@ -79,10 +75,19 @@ export interface ValueFields {
   listValues: string[];
   listMode: ListMode;
   objectValue: string;
+  transformExpression: string;
 }
 
 export interface PropertySetAction extends ValueFields {
   type: "set";
 }
 
-export type PropertyAction = PropertyDeleteAction | PropertySetAction;
+export interface PropertyTransformAction {
+  type: "transform";
+  expression: string;
+}
+
+export type PropertyAction =
+  | PropertyDeleteAction
+  | PropertySetAction
+  | PropertyTransformAction;

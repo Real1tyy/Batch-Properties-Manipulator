@@ -48,6 +48,7 @@ export const VALUE_TYPES: Array<{ value: ValueType; label: string }> = [
   { value: "date", label: "Date" },
   { value: "datetime", label: "Datetime" },
   { value: "object", label: "Object (JSON)" },
+  { value: "transform", label: "Transform" },
 ];
 
 export const SETTINGS_DEFAULTS = {

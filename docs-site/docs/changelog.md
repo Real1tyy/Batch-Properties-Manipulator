@@ -10,6 +10,10 @@ All notable changes to Batch Properties Manipulator will be documented here.
 
 ## 0.3.0 - 2026-02-22
 
+- **Property transform expressions**: Compute a property's value from other frontmatter properties using a simple expression — no JavaScript function body needed. Available via the "Transform..." context menu item on any property in the analysis table, or as a "Transform" value type when adding new properties. The AI assistant can also generate transform expressions automatically. [Learn more →](./features/edit-properties#transform-expressions)
+
+- **Action column overflow fix**: Long values in the Action column of the properties table are now truncated with an ellipsis instead of pushing the column off-screen.
+
 - **Interactive property actions**: Right-click any property in the analysis table to delete it, set a value, or clear an action — no more retyping property names. A new "Action" column shows the pending action for each property with visual feedback (strikethrough for deletes, value preview for sets). The separate "Delete Properties" section has been removed; all property modifications now happen inline. The "Set / Add Properties" section has been renamed to "Add New Properties" for properties not yet in the analysis. [Learn more →](./features/edit-properties)
 
 - **Prominent Analyze button**: The Analyze button is now always visible between the Filter section and the analysis panel, instead of being buried inside the collapsible Filter section. When opening from a folder context menu, analysis runs automatically so properties are ready immediately. [Learn more →](./features/edit-properties)

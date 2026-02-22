@@ -67,4 +67,16 @@ export const VALUE_TYPE_CONFIG: Record<ValueType, ValueTypeEntry> = {
     },
     formatPreview: (s) => (s.objectValue ? "{ ... }" : "{}"),
   },
+  transform: {
+    resolve: (s) => s.transformExpression,
+    parseAI: (v, t) => {
+      t.transformExpression = v;
+    },
+    formatPreview: (s) => {
+      const expr = s.transformExpression;
+      if (!expr) return 'ƒ ""';
+      const truncated = expr.length > 25 ? expr.slice(0, 25) + "…" : expr;
+      return `ƒ ${truncated}`;
+    },
+  },
 };

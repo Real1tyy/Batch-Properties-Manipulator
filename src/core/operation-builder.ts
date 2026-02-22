@@ -9,7 +9,6 @@ import type {
 } from "../types";
 import type { CollectOptions } from "./executor";
 import { VALUE_TYPE_CONFIG } from "./value-type-config";
-import { filter } from "rxjs/operators";
 
 export interface FormOperationState {
   folderPath: string;
@@ -17,7 +16,6 @@ export interface FormOperationState {
   filter: FileFilter;
   propertyActions: Map<string, PropertyAction>;
   setPairs: SetPairState[];
-  transformCode: string;
 }
 
 export function buildCollectOptions(state: FormOperationState): CollectOptions {
@@ -68,6 +66,14 @@ export function buildOperations(state: FormOperationState): Operation[] {
         valueType: action.valueType,
         listMode: action.listMode,
       });
+    } else if (action.type === "transform") {
+      ops.push({
+        type: "set",
+        key,
+        value: action.expression,
+        valueType: "transform",
+        listMode: "replace",
+      });
     }
   }
 
@@ -75,6 +81,19 @@ export function buildOperations(state: FormOperationState): Operation[] {
   for (const pair of state.setPairs) {
     const trimmedKey = pair.key.trim();
     if (!trimmedKey) continue;
+
+    if (pair.valueType === "transform") {
+      if (pair.transformExpression.trim()) {
+        ops.push({
+          type: "set",
+          key: trimmedKey,
+          value: pair.transformExpression,
+          valueType: "transform",
+          listMode: "replace",
+        });
+      }
+      continue;
+    }
 
     let value: unknown;
     try {
@@ -91,10 +110,6 @@ export function buildOperations(state: FormOperationState): Operation[] {
       valueType: pair.valueType,
       listMode: pair.listMode,
     });
-  }
-
-  if (state.transformCode.trim()) {
-    ops.push({ type: "transform", code: state.transformCode });
   }
 
   return ops;

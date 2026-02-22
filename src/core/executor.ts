@@ -9,7 +9,7 @@ import type { Frontmatter } from "@real1ty-obsidian-plugins";
 import type { Operation, FileDiff, OperationScope, FileFilter } from "../types";
 import { MacroCommand } from "@real1ty-obsidian-plugins";
 import { EditFrontmatterCommand } from "./commands/edit-frontmatter-command";
-import { evaluateTransform } from "./transform-evaluator";
+import { evaluateTransformExpression } from "./transform-expression-evaluator";
 
 function arraysEqual(a: string[], b: string[]): boolean {
   if (a.length !== b.length) return false;
@@ -177,7 +177,16 @@ function applyOperations(
         current = updated;
       }
     } else if (op.type === "set") {
-      if (op.valueType === "list" && op.listMode === "append") {
+      if (op.valueType === "transform") {
+        const exprResult = evaluateTransformExpression(
+          op.value as string,
+          current,
+        );
+        if (!exprResult.success) {
+          return { result: current, error: exprResult.error };
+        }
+        current = { ...current, [op.key]: exprResult.value };
+      } else if (op.valueType === "list" && op.listMode === "append") {
         const existing = current[op.key];
         const newValues = Array.isArray(op.value) ? op.value : [op.value];
         if (Array.isArray(existing)) {
@@ -188,12 +197,6 @@ function applyOperations(
       } else {
         current = { ...current, [op.key]: op.value };
       }
-    } else if (op.type === "transform") {
-      const transformResult = evaluateTransform(op.code, current);
-      if (!transformResult.success) {
-        return { result: current, error: transformResult.error };
-      }
-      current = transformResult.result!;
     }
   }
 

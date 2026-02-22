@@ -21,8 +21,8 @@ export interface AIFormFillerResult {
       | "object";
     value: string;
     listMode: "replace" | "append";
+    transformExpression: string;
   }>;
-  transformCode: string;
 }
 
 export interface AIScopeResult {
