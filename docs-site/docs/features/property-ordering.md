@@ -8,12 +8,11 @@ The **Order Properties** tab lets you control the order of frontmatter keys acro
 
 ## Workflow
 
-1. Switch to the **Order Properties** tab in the batch operations modal
-2. Configure your [scope and filters](./scope-and-filters)
-3. Click **Analyze** — this scans all matched files and builds an aggregated property list in the order they first appear (first file's keys come first, then any new keys from subsequent files)
-4. Reorder properties by **dragging and dropping** them, or use the arrow buttons: **⇈** (move to top), **↑** (move up), **↓** (move down), **⇊** (move to bottom)
-5. Click **Preview** to see how many files would be affected
-6. Click **Apply** to rewrite the frontmatter key order in all matched files
+1. Switch to the **Order Properties** tab in the batch operations modal — analysis runs automatically so the property list is ready immediately
+2. Optionally configure your [scope and filters](./scope-and-filters) to narrow which files are included (changing the scope re-analyzes automatically when you click **Analyze**)
+3. Reorder properties by **dragging and dropping** them, or use the arrow buttons: **⇈** (move to top), **↑** (move up), **↓** (move down), **⇊** (move to bottom)
+4. Click **Preview** to see how many files would be affected
+5. Click **Apply** to rewrite the frontmatter key order in all matched files
 
 ## How Ordering Works
 

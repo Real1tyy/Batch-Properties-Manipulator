@@ -1,0 +1,292 @@
+import { Menu } from "obsidian";
+import type { App, TFile } from "obsidian";
+import type { PropertyAction } from "../../types";
+import type { AnalysisResult } from "../../core/property-analyzer";
+import type { ModalMode } from "../../types";
+import { VALUE_TYPE_CONFIG } from "../../core/value-type-config";
+import { PLUGIN_ID } from "../../constants";
+import { renderCollapsibleSection } from "./collapsible-section";
+import {
+  renderPaginatedFileList,
+  copyToClipboard,
+} from "./paginated-file-list";
+
+export interface AnalysisPanelOptions {
+  app: App;
+  container: HTMLElement;
+  analysisResult: AnalysisResult | null;
+  matchedFiles: TFile[];
+  mode: ModalMode;
+  propertyActions: Map<string, PropertyAction>;
+  collapsedSections: Map<string, boolean>;
+  fileListPageSize: number;
+  hoverParent: HTMLElement;
+  onPropertyAction: (key: string, action: PropertyAction | null) => void;
+  onOpenSetModal: (
+    key: string,
+    existingSetAction: (PropertyAction & { type: "set" }) | null,
+  ) => void;
+}
+
+export interface AnalysisPanelRefs {
+  rerenderRows: () => void;
+}
+
+export function renderAnalysisPanel(
+  options: AnalysisPanelOptions,
+): AnalysisPanelRefs {
+  const {
+    app,
+    container,
+    analysisResult,
+    matchedFiles,
+    mode,
+    propertyActions,
+    collapsedSections,
+    fileListPageSize,
+    hoverParent,
+    onPropertyAction,
+    onOpenSetModal,
+  } = options;
+
+  let propertiesTbodyEl: HTMLElement | null = null;
+
+  const renderRows = () => {
+    if (!propertiesTbodyEl || !analysisResult) return;
+    const tbody = propertiesTbodyEl;
+    const isPropertiesMode = mode === "properties";
+
+    tbody.empty();
+
+    for (const stat of analysisResult.properties) {
+      const action = propertyActions.get(stat.key);
+      const row = tbody.createEl("tr");
+
+      if (isPropertiesMode && action?.type === "delete") {
+        row.addClass("bpm-prop-row-delete");
+      }
+
+      const keyCell = row.createEl("td", { cls: "bpm-prop-key bpm-copyable" });
+      keyCell.setText(stat.key);
+      keyCell.addEventListener("click", () => void copyToClipboard(stat.key));
+
+      row.createEl("td", {
+        text: `${stat.fileCount} / ${analysisResult.matchedFileCount}`,
+        cls: "bpm-prop-count",
+      });
+
+      const valueCell = row.createEl("td", { cls: "bpm-prop-value" });
+      if (stat.hasSharedValue) {
+        const display =
+          stat.sharedValue === null || stat.sharedValue === undefined
+            ? "(null)"
+            : typeof stat.sharedValue === "object"
+              ? JSON.stringify(stat.sharedValue)
+              : String(stat.sharedValue);
+        valueCell.setText(display);
+        valueCell.addClass("bpm-prop-shared");
+        valueCell.addClass("bpm-copyable");
+        valueCell.addEventListener(
+          "click",
+          () => void copyToClipboard(display),
+        );
+      } else {
+        valueCell.setText("(varies)");
+        valueCell.addClass("bpm-prop-varies");
+      }
+
+      if (isPropertiesMode) {
+        const actionCell = row.createEl("td", { cls: "bpm-prop-action" });
+        if (!action) {
+          actionCell.setText("—");
+          actionCell.addClass("bpm-prop-action-none");
+        } else if (action.type === "delete") {
+          actionCell.setText("Delete");
+          actionCell.addClass("bpm-prop-action-delete");
+        } else {
+          actionCell.setText(`Set: ${formatSetActionPreview(action)}`);
+          actionCell.addClass("bpm-prop-action-set");
+        }
+
+        row.addEventListener("contextmenu", (e) => {
+          e.preventDefault();
+          showPropertyContextMenu(
+            e,
+            stat.key,
+            propertyActions,
+            onPropertyAction,
+            onOpenSetModal,
+          );
+        });
+      }
+    }
+  };
+
+  if (!analysisResult) return { rerenderRows: renderRows };
+
+  const result = analysisResult;
+
+  const header = container.createDiv({ cls: "bpm-analysis-header" });
+  header.createSpan({
+    text: `${result.matchedFileCount} / ${result.scopeFileCount} files matched`,
+    cls: "bpm-analysis-count",
+  });
+
+  if (mode === "properties" || mode === "orderProperties") {
+    renderAnalysisFileList(
+      container,
+      matchedFiles,
+      collapsedSections,
+      app,
+      fileListPageSize,
+      hoverParent,
+    );
+  }
+  if (mode !== "orderProperties") {
+    renderAnalysisProperties(
+      container,
+      result,
+      mode,
+      collapsedSections,
+      (el) => {
+        propertiesTbodyEl = el;
+      },
+    );
+    renderRows();
+  }
+
+  return { rerenderRows: renderRows };
+}
+
+function renderAnalysisFileList(
+  container: HTMLElement,
+  matchedFiles: TFile[],
+  collapsedSections: Map<string, boolean>,
+  app: App,
+  pageSize: number,
+  hoverParent: HTMLElement,
+): void {
+  if (matchedFiles.length === 0) return;
+
+  const paths = matchedFiles.map((f) => f.path);
+  renderCollapsibleSection(
+    container,
+    `Matched Files (${matchedFiles.length})`,
+    collapsedSections,
+    (body) => {
+      renderPaginatedFileList({
+        app,
+        container: body,
+        paths,
+        pageSize,
+        copyable: true,
+        hoverSourceId: PLUGIN_ID,
+        hoverParent,
+      });
+    },
+    true,
+  );
+}
+
+function renderAnalysisProperties(
+  container: HTMLElement,
+  result: AnalysisResult,
+  mode: ModalMode,
+  collapsedSections: Map<string, boolean>,
+  onTbodyCreated: (tbody: HTMLElement) => void,
+): void {
+  if (result.properties.length === 0) {
+    container.createEl("p", {
+      text: "No frontmatter properties found in matched files.",
+      cls: "bpm-hint",
+    });
+    return;
+  }
+
+  const isPropertiesMode = mode === "properties";
+
+  renderCollapsibleSection(
+    container,
+    `Properties (${result.properties.length})`,
+    collapsedSections,
+    (body) => {
+      if (isPropertiesMode) {
+        body.createEl("p", {
+          cls: "bpm-hint",
+          text: "Right-click a property to delete it, set a value, or clear an action.",
+        });
+      }
+
+      const table = body.createEl("table", { cls: "bpm-prop-table" });
+      const thead = table.createEl("thead");
+      const headerRow = thead.createEl("tr");
+      headerRow.createEl("th", { text: "Property" });
+      headerRow.createEl("th", { text: "Files" });
+      headerRow.createEl("th", { text: "Value" });
+      if (isPropertiesMode) {
+        headerRow.createEl("th", { text: "Action" });
+      }
+
+      onTbodyCreated(table.createEl("tbody"));
+    },
+    true,
+  );
+}
+
+function formatSetActionPreview(
+  action: PropertyAction & { type: "set" },
+): string {
+  return VALUE_TYPE_CONFIG[action.valueType].formatPreview(action);
+}
+
+function showPropertyContextMenu(
+  event: MouseEvent,
+  key: string,
+  propertyActions: Map<string, PropertyAction>,
+  onPropertyAction: (key: string, action: PropertyAction | null) => void,
+  onOpenSetModal: (
+    key: string,
+    existingSetAction: (PropertyAction & { type: "set" }) | null,
+  ) => void,
+): void {
+  const menu = new Menu();
+  const currentAction = propertyActions.get(key);
+
+  menu.addItem((item) => {
+    item
+      .setTitle("Delete property")
+      .setIcon("trash-2")
+      .onClick(() => {
+        onPropertyAction(key, {
+          type: "delete",
+          deleteMode: "property",
+          valuesToRemove: [],
+        });
+      });
+  });
+
+  menu.addItem((item) => {
+    item
+      .setTitle("Set value...")
+      .setIcon("pencil")
+      .onClick(() => {
+        const existingSet =
+          currentAction?.type === "set" ? currentAction : null;
+        onOpenSetModal(key, existingSet);
+      });
+  });
+
+  if (currentAction) {
+    menu.addSeparator();
+    menu.addItem((item) => {
+      item
+        .setTitle("Clear action")
+        .setIcon("x")
+        .onClick(() => {
+          onPropertyAction(key, null);
+        });
+    });
+  }
+
+  menu.showAtMouseEvent(event);
+}

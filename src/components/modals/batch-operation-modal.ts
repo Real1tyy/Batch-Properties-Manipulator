@@ -116,7 +116,10 @@ export class BatchOperationModal extends Modal {
     }
     this.render();
 
-    if (this.hasScopePath && !this.analysisResult) {
+    if (
+      !this.analysisResult &&
+      (this.hasScopePath || this.mode === "orderProperties")
+    ) {
       void this.runAnalysis();
     }
 
@@ -238,6 +241,9 @@ export class BatchOperationModal extends Modal {
       if (this.mode !== "orderProperties") {
         this.mode = "orderProperties";
         this.render();
+        if (!this.analysisResult) {
+          void this.runAnalysis();
+        }
       }
     });
   }

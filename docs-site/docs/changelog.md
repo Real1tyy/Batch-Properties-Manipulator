@@ -8,7 +8,7 @@ All notable changes to Batch Properties Manipulator will be documented here.
 
 ---
 
-## 0.3.0 - 2026-02-21
+## 0.3.0 - 2026-02-22
 
 - **Interactive property actions**: Right-click any property in the analysis table to delete it, set a value, or clear an action — no more retyping property names. A new "Action" column shows the pending action for each property with visual feedback (strikethrough for deletes, value preview for sets). The separate "Delete Properties" section has been removed; all property modifications now happen inline. The "Set / Add Properties" section has been renamed to "Add New Properties" for properties not yet in the analysis. [Learn more →](./features/edit-properties)
 
@@ -16,7 +16,7 @@ All notable changes to Batch Properties Manipulator will be documented here.
 
 - **Streamlined modal layout**: When opening from a folder context menu, the Scope and Filter sections start collapsed since the scope is already set. The Filter section now always starts collapsed to reduce visual noise. [Learn more →](./features/edit-properties)
 
-- **Property ordering**: A new "Order Properties" tab lets you reorder frontmatter keys across files in bulk. Analyze matched files to see the aggregated property order, rearrange with drag-and-drop or arrow buttons (including move-to-top/bottom), preview the impact, and apply — values stay unchanged, only key order is updated. Fully undoable. [Learn more →](./features/property-ordering)
+- **Property ordering**: A new "Order Properties" tab lets you reorder frontmatter keys across files in bulk. Switching to this tab automatically analyzes the vault (or current scope), so properties are ready to reorder immediately. Rearrange with drag-and-drop or arrow buttons (including move-to-top/bottom), preview the impact, and apply — values stay unchanged, only key order is updated. Fully undoable. [Learn more →](./features/property-ordering)
 
 - **AI Assistant in all tabs**: The AI Assistant now appears in the Delete Files and Order Properties tabs as well. In these modes it fills only the scope and filters (not operations), so you can describe which files to target in plain English. [Learn more →](./features/ai-assistant)
 
