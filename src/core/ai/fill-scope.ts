@@ -53,7 +53,43 @@ Leave filter strings empty ("") if not needed.
 1. Use empty strings for unused filters.
 2. Do not invent filter conditions the user didn't ask for.
 3. When the user says "all files" or "everything", use no filters (all empty strings).
-4. The user's description of property names may not match exactly — find the closest match from the property analysis above.`;
+4. The user's description of property names may not match exactly — find the closest match from the property analysis above.
+
+## Examples
+
+**Example 1**
+Property analysis context:
+- status (10 files, values vary)
+- type (10 files, all = "note")
+- tags (8 files, values vary)
+
+User request: "All daily notes from 2025 that are still marked as draft"
+
+Response:
+\`\`\`json
+{
+  "filenameFilter": "startsWith('2025-')",
+  "frontmatterFilter": "status === 'draft'",
+  "contentFilter": ""
+}
+\`\`\`
+
+**Example 2**
+Property analysis context:
+- tags (15 files, values vary)
+- category (12 files, values vary)
+- author (10 files, values vary)
+
+User request: "Notes that mention 'Project Alpha' in the body and have the tag 'work'"
+
+Response:
+\`\`\`json
+{
+  "filenameFilter": "",
+  "frontmatterFilter": "Array.isArray(tags) && tags.includes('work')",
+  "contentFilter": "includes('Project Alpha')"
+}
+\`\`\``;
 }
 
 // ---------------------------------------------------------------------------

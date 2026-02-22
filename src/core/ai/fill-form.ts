@@ -152,7 +152,75 @@ Array of objects:
 3. Only set fields that the user's request requires.
 4. Do not invent filter conditions the user didn't ask for.
 5. When the user says "all files" or "everything", use no filters.
-6. The user's description of property names may not match exactly — find the closest match from the property analysis above.`;
+6. The user's description of property names may not match exactly — find the closest match from the property analysis above.
+
+## Examples
+
+**Example 1**
+Property analysis context:
+- status (20 files, values vary)
+- type (20 files, all = "meeting")
+- tags (15 files, values vary)
+- priority (10 files, values vary)
+
+User request: "For all meeting notes, set status to 'reviewed' and remove the 'draft' tag from the tags list"
+
+Response:
+\`\`\`json
+{
+  "filenameFilter": "",
+  "frontmatterFilter": "type === 'meeting'",
+  "contentFilter": "",
+  "deleteProperties": [
+    {
+      "key": "tags",
+      "deleteMode": "values",
+      "valuesToRemove": ["draft"]
+    }
+  ],
+  "setProperties": [
+    {
+      "key": "status",
+      "valueType": "string",
+      "value": "reviewed",
+      "listMode": "replace"
+    }
+  ],
+  "transformCode": ""
+}
+\`\`\`
+
+**Example 2**
+Property analysis context:
+- title (30 files, values vary)
+- status (25 files, values vary)
+
+User request: "Add a priority number set to 1 and a reviewed boolean set to true on everything"
+
+Response:
+\`\`\`json
+{
+  "filenameFilter": "",
+  "frontmatterFilter": "",
+  "contentFilter": "",
+  "deleteProperties": [],
+  "setProperties": [
+    {
+      "key": "priority",
+      "valueType": "number",
+      "value": "1",
+      "listMode": "replace"
+    },
+    {
+      "key": "reviewed",
+      "valueType": "boolean",
+      "value": "true",
+      "listMode": "replace"
+    }
+  ],
+  "transformCode": ""
+}
+\`\`\``;
 }
 
 // ---------------------------------------------------------------------------
