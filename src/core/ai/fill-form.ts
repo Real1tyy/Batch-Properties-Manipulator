@@ -83,7 +83,7 @@ export const STAGE2_JSON_SCHEMA = {
           transformExpression: {
             type: "string",
             description:
-              "Expression evaluated per-file with all frontmatter properties available as variables. Use instead of value when the result depends on other properties. e.g., 'readCount + listenCount'. Empty string if using a literal value.",
+              "A single JavaScript expression (no return, no semicolons) evaluated per-file with all frontmatter property names as variables. Use INSTEAD OF value when the result depends on other properties. Examples: 'readCount + listenCount', 'status === \"draft\" ? \"pending\" : status', 'firstName + \" \" + lastName'. MUST be empty string when value is set. When this is set, value MUST be empty string.",
           },
         },
         required: [
@@ -146,11 +146,44 @@ Array of objects:
   - object: JSON string, e.g. '{"nested":"value"}'
   - Empty string "" if using transformExpression instead
 - \`listMode\`: "replace" (overwrite) or "append" (add to existing). Only relevant for list type; use "replace" as default for non-list types.
-- \`transformExpression\`: An expression evaluated per-file with all frontmatter properties available as variables. Use this instead of \`value\` when the property's new value depends on other properties. Example: "readCount + listenCount + watchedCount". Leave as empty string "" when using a literal value.
+- \`transformExpression\`: A JavaScript expression (NOT a function body) evaluated per-file. See the "Transform Expressions" section below for details. Empty string "" when using a literal \`value\`.
+
+**IMPORTANT:** Each set property must use EITHER \`value\` OR \`transformExpression\`, never both. When using \`transformExpression\`, set \`value\` to "". When using \`value\`, set \`transformExpression\` to "".
+
+## Transform Expressions
+
+Use \`transformExpression\` when the new value of a property **depends on other frontmatter properties in the same file**. The expression is evaluated once per file, with that file's frontmatter properties available as JavaScript variables.
+
+### Syntax
+- Write a **single JavaScript expression** — NOT a function body, NOT a statement, NO \`return\` keyword, NO semicolons, NO variable assignments.
+- All frontmatter property names from the file are available as variables (e.g., \`readCount\`, \`status\`, \`tags\`).
+- Standard JavaScript operators and methods work: \`+\`, \`-\`, \`*\`, \`/\`, \`?\`, \`:\`, \`.length\`, \`.includes()\`, \`.toUpperCase()\`, etc.
+
+### When to use
+- The user asks to **compute** a value from other properties (sum, concatenation, conditional, etc.)
+- The user asks to **derive** one property from another (e.g., "set displayName to firstName + lastName")
+- The user asks to **copy** or **reference** another property's value
+
+### When NOT to use
+- The user provides a **literal value** to set → use \`value\` instead
+- The user wants to set a **static value** that doesn't depend on other properties → use \`value\` instead
+
+### Expression examples
+| Goal | transformExpression |
+|------|-------------------|
+| Sum numeric properties | \`readCount + listenCount + watchedCount\` |
+| Concatenate strings | \`firstName + ' ' + lastName\` |
+| Conditional value | \`status === 'draft' ? 'in-progress' : status\` |
+| Get list length | \`Array.isArray(tags) ? tags.length : 0\` |
+| First item from a list | \`Array.isArray(items) ? items[0] : items\` |
+| Boolean from comparison | \`wordCount > 1000\` |
+| Math operation | \`Math.round(score * 100) / 100\` |
+| Fallback value | \`subtitle || title\` |
+| String method | \`title.toLowerCase()\` |
 
 ## Rules
 1. Prefer simple delete/set operations with literal values when possible.
-2. Use \`transformExpression\` only when the new value depends on other properties.
+2. Use \`transformExpression\` ONLY when the new value depends on other properties in the same file. Never use it for static values.
 3. Use empty strings and empty arrays for unused fields.
 4. Only set fields that the user's request requires.
 5. Do not invent filter conditions the user didn't ask for.
@@ -226,7 +259,7 @@ Response:
 }
 \`\`\`
 
-**Example 3**
+**Example 3 — Transform expression: sum**
 Property analysis context:
 - readCount (20 files, values vary)
 - listenCount (20 files, values vary)
@@ -252,7 +285,97 @@ Response:
     }
   ]
 }
-\`\`\``;
+\`\`\`
+Note: \`value\` is "" because \`transformExpression\` is used. The expression references other frontmatter properties directly as variables.
+
+**Example 4 — Transform expression: conditional**
+Property analysis context:
+- status (30 files, values vary)
+- priority (25 files, values vary)
+- urgent (0 files)
+
+User request: "Add an urgent boolean that is true when priority is greater than 3"
+
+Response:
+\`\`\`json
+{
+  "filenameFilter": "",
+  "frontmatterFilter": "",
+  "contentFilter": "",
+  "deleteProperties": [],
+  "setProperties": [
+    {
+      "key": "urgent",
+      "valueType": "boolean",
+      "value": "",
+      "listMode": "replace",
+      "transformExpression": "priority > 3"
+    }
+  ]
+}
+\`\`\`
+
+**Example 5 — Transform expression: string concatenation**
+Property analysis context:
+- firstName (20 files, values vary)
+- lastName (20 files, values vary)
+- displayName (5 files, values vary)
+
+User request: "Set displayName to firstName and lastName combined"
+
+Response:
+\`\`\`json
+{
+  "filenameFilter": "",
+  "frontmatterFilter": "",
+  "contentFilter": "",
+  "deleteProperties": [],
+  "setProperties": [
+    {
+      "key": "displayName",
+      "valueType": "string",
+      "value": "",
+      "listMode": "replace",
+      "transformExpression": "firstName + ' ' + lastName"
+    }
+  ]
+}
+\`\`\`
+
+**Example 6 — Mixed: literal value + transform expression**
+Property analysis context:
+- items (30 files, values vary)
+- itemCount (0 files)
+- status (30 files, values vary)
+
+User request: "Set status to 'processed' and add an itemCount property with the number of items"
+
+Response:
+\`\`\`json
+{
+  "filenameFilter": "",
+  "frontmatterFilter": "",
+  "contentFilter": "",
+  "deleteProperties": [],
+  "setProperties": [
+    {
+      "key": "status",
+      "valueType": "string",
+      "value": "processed",
+      "listMode": "replace",
+      "transformExpression": ""
+    },
+    {
+      "key": "itemCount",
+      "valueType": "number",
+      "value": "",
+      "listMode": "replace",
+      "transformExpression": "Array.isArray(items) ? items.length : 0"
+    }
+  ]
+}
+\`\`\`
+Note: \`status\` uses a literal \`value\` (static), while \`itemCount\` uses \`transformExpression\` (depends on \`items\`).`;
 }
 
 // ---------------------------------------------------------------------------

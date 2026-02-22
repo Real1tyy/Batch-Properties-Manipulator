@@ -28,7 +28,9 @@ export class DiffModal extends Modal {
 
     contentEl.createEl("h2", { text: this.title });
 
-    const changedFiles = this.diffs.filter((d) => d.diff.hasChanges);
+    const changedFiles = this.diffs
+      .filter((d) => d.diff.hasChanges)
+      .sort((a, b) => a.filePath.localeCompare(b.filePath));
 
     const summary = contentEl.createEl("p", { cls: "bpm-summary" });
     summary.setText(`${changedFiles.length} file(s) changed`);
@@ -64,7 +66,10 @@ export class DiffModal extends Modal {
 
       const body = section.createDiv({ cls: "bpm-diff-body bpm-hidden" });
 
-      for (const change of fileDiff.diff.changes) {
+      const sortedChanges = [...fileDiff.diff.changes].sort((a, b) =>
+        a.key.localeCompare(b.key),
+      );
+      for (const change of sortedChanges) {
         const line = body.createDiv({
           cls: `bpm-change bpm-change-${change.changeType}`,
         });

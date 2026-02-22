@@ -319,6 +319,9 @@ export class BatchOperationModal extends Modal {
         this.includeSubfolders = includeSubfolders;
         this.clearAnalysis();
         this.debouncedSnapshot();
+        if (this.mode === "orderProperties") {
+          void this.runAnalysis();
+        }
       },
     });
     renderFilterSection({
@@ -329,6 +332,9 @@ export class BatchOperationModal extends Modal {
         this.filter = filter;
         this.clearAnalysis();
         this.debouncedSnapshot();
+        if (this.mode === "orderProperties") {
+          void this.runAnalysis();
+        }
       },
     });
     this.renderAnalyzeButton(contentEl);
