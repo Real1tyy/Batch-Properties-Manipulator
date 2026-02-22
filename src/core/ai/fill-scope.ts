@@ -1,0 +1,104 @@
+import { callAIWithErrorWrapping } from "./client";
+import { resolveDirectoryAndAnalyze } from "./resolve-directory";
+import { AIFormFillerError } from "./types";
+import type { AIFillOptions, AIScopeResult } from "./types";
+
+// ---------------------------------------------------------------------------
+// Scope-only: Filters without operations (for Delete Files / Order Properties)
+// ---------------------------------------------------------------------------
+
+export const SCOPE_ONLY_JSON_SCHEMA = {
+  type: "object",
+  properties: {
+    filenameFilter: {
+      type: "string",
+      description:
+        "Expression on the filename. Available: includes(), startsWith(), endsWith(), matches(/regex/), filePath. Chain with && / ||. Empty string if not needed.",
+    },
+    frontmatterFilter: {
+      type: "string",
+      description:
+        "Expression using property names directly. Chain with && / ||. Empty string if not needed.",
+    },
+    contentFilter: {
+      type: "string",
+      description:
+        "Expression on the note body. Available: includes(), startsWith(), endsWith(), matches(/regex/). Empty string if not needed.",
+    },
+  },
+  required: ["filenameFilter", "frontmatterFilter", "contentFilter"],
+  additionalProperties: false,
+};
+
+export function buildScopeOnlySystemPrompt(propertyContext: string): string {
+  return `You are a form-filling assistant for an Obsidian plugin called "Batch Properties Manipulator". The user describes which files they want to target, and you produce a JSON object with filter expressions to select those files.
+
+The target directory has already been identified. Your ONLY job is to fill in the filters — you do NOT produce any operations (no delete, set, or transform).
+
+## Property Analysis (from the target directory)
+The following properties actually exist in the target directory. Use these EXACT property names — do not guess or invent property names.
+
+${propertyContext}
+
+## Filters (all are expression strings, ANDed together)
+- \`filenameFilter\`: Expression on the filename. Available methods: includes("text"), startsWith("text"), endsWith("text"), matches(/regex/). Variable: filePath. Chain with && / ||.
+  Example: startsWith("2024-") && includes("draft")
+- \`frontmatterFilter\`: Expression using property names directly as variables. Chain with && / ||.
+  Example: status === 'draft' && category !== undefined
+- \`contentFilter\`: Expression on the note body. Same methods as filenameFilter (includes, startsWith, endsWith, matches). This is slow — only use if the user explicitly mentions filtering by content.
+
+Leave filter strings empty ("") if not needed.
+
+## Rules
+1. Use empty strings for unused filters.
+2. Do not invent filter conditions the user didn't ask for.
+3. When the user says "all files" or "everything", use no filters (all empty strings).
+4. The user's description of property names may not match exactly — find the closest match from the property analysis above.`;
+}
+
+// ---------------------------------------------------------------------------
+// Public API
+// ---------------------------------------------------------------------------
+
+export async function fillScopeWithAI(
+  options: AIFillOptions,
+): Promise<AIScopeResult> {
+  if (!options.userPrompt.trim()) {
+    throw new AIFormFillerError(
+      "Please enter a description of which files to target.",
+    );
+  }
+
+  const { directory, propertyContext, enrichedPrompt } =
+    await resolveDirectoryAndAnalyze(options);
+
+  options.onProgress?.({ stage: "operations", message: "Filling filters..." });
+
+  const content = await callAIWithErrorWrapping(
+    options.provider,
+    options.apiKey,
+    options.model,
+    buildScopeOnlySystemPrompt(propertyContext),
+    SCOPE_ONLY_JSON_SCHEMA as Record<string, unknown>,
+    "scope_filters",
+    enrichedPrompt,
+    "Filters",
+  );
+
+  try {
+    const filters = JSON.parse(content) as {
+      filenameFilter: string;
+      frontmatterFilter: string;
+      contentFilter: string;
+    };
+    return {
+      folderPath: directory.folderPath,
+      includeSubfolders: directory.includeSubfolders,
+      ...filters,
+    };
+  } catch {
+    throw new AIFormFillerError(
+      "Failed to parse AI response. Please try again.",
+    );
+  }
+}

@@ -1,50 +1,10 @@
-/**
- * All AI prompt templates and JSON schemas for the AI form filler.
- *
- * Separated from ai-form-filler.ts to make prompt engineering easier —
- * edit prompts here without touching the orchestration logic.
- */
+import { callAIWithErrorWrapping } from "./client";
+import { resolveDirectoryAndAnalyze } from "./resolve-directory";
+import { AIFormFillerError } from "./types";
+import type { AIFillOptions, AIFormFillerResult } from "./types";
 
 // ---------------------------------------------------------------------------
-// Stage 1: Directory identification
-// ---------------------------------------------------------------------------
-
-export const STAGE1_JSON_SCHEMA = {
-  type: "object",
-  properties: {
-    folderPath: {
-      type: "string",
-      description:
-        'Folder path from the directory tree, or empty string "" for the entire vault.',
-    },
-    includeSubfolders: {
-      type: "boolean",
-      description:
-        "Whether to include subfolders when a folder path is specified.",
-    },
-  },
-  required: ["folderPath", "includeSubfolders"],
-  additionalProperties: false,
-};
-
-export const STAGE1_SYSTEM_PROMPT = `You are a directory-identification assistant for an Obsidian plugin. The user describes a batch operation they want to perform on their vault. Your ONLY job is to identify which directory to target.
-
-You will receive:
-1. A tree of all directories in the user's vault
-2. A flat list of all directory paths for exact matching
-3. The currently selected directory in the modal (if any)
-4. The user's natural-language description
-
-## Rules
-1. Return the EXACT folder path from the flat list. Do not invent paths.
-2. If the user explicitly mentions a folder name, find the closest match in the directory tree.
-3. If the user says "all files", "everything", or "entire vault", return folderPath as "" (empty string).
-4. If the user does NOT mention any directory at all, use the currently selected directory. The user opened the modal scoped to that directory and expects operations to apply there.
-5. Set includeSubfolders to true unless the user explicitly says "only in that folder" or "no subfolders".
-6. If multiple folders match, prefer the most specific one that fits the user's description.`;
-
-// ---------------------------------------------------------------------------
-// Stage 2: Filters + Operations
+// Stage 2: Filters + Operations — prompt + schema
 // ---------------------------------------------------------------------------
 
 export const STAGE2_JSON_SCHEMA = {
@@ -142,59 +102,6 @@ export const STAGE2_JSON_SCHEMA = {
   additionalProperties: false,
 };
 
-// ---------------------------------------------------------------------------
-// Scope-only: Filters without operations (for Delete Files / Order Properties)
-// ---------------------------------------------------------------------------
-
-export const SCOPE_ONLY_JSON_SCHEMA = {
-  type: "object",
-  properties: {
-    filenameFilter: {
-      type: "string",
-      description:
-        "Expression on the filename. Available: includes(), startsWith(), endsWith(), matches(/regex/), filePath. Chain with && / ||. Empty string if not needed.",
-    },
-    frontmatterFilter: {
-      type: "string",
-      description:
-        "Expression using property names directly. Chain with && / ||. Empty string if not needed.",
-    },
-    contentFilter: {
-      type: "string",
-      description:
-        "Expression on the note body. Available: includes(), startsWith(), endsWith(), matches(/regex/). Empty string if not needed.",
-    },
-  },
-  required: ["filenameFilter", "frontmatterFilter", "contentFilter"],
-  additionalProperties: false,
-};
-
-export function buildScopeOnlySystemPrompt(propertyContext: string): string {
-  return `You are a form-filling assistant for an Obsidian plugin called "Batch Properties Manipulator". The user describes which files they want to target, and you produce a JSON object with filter expressions to select those files.
-
-The target directory has already been identified. Your ONLY job is to fill in the filters — you do NOT produce any operations (no delete, set, or transform).
-
-## Property Analysis (from the target directory)
-The following properties actually exist in the target directory. Use these EXACT property names — do not guess or invent property names.
-
-${propertyContext}
-
-## Filters (all are expression strings, ANDed together)
-- \`filenameFilter\`: Expression on the filename. Available methods: includes("text"), startsWith("text"), endsWith("text"), matches(/regex/). Variable: filePath. Chain with && / ||.
-  Example: startsWith("2024-") && includes("draft")
-- \`frontmatterFilter\`: Expression using property names directly as variables. Chain with && / ||.
-  Example: status === 'draft' && category !== undefined
-- \`contentFilter\`: Expression on the note body. Same methods as filenameFilter (includes, startsWith, endsWith, matches). This is slow — only use if the user explicitly mentions filtering by content.
-
-Leave filter strings empty ("") if not needed.
-
-## Rules
-1. Use empty strings for unused filters.
-2. Do not invent filter conditions the user didn't ask for.
-3. When the user says "all files" or "everything", use no filters (all empty strings).
-4. The user's description of property names may not match exactly — find the closest match from the property analysis above.`;
-}
-
 export function buildStage2SystemPrompt(propertyContext: string): string {
   return `You are a form-filling assistant for an Obsidian plugin called "Batch Properties Manipulator". The user describes what they want to do with their vault's frontmatter properties in natural language, and you produce a JSON object that populates the plugin's form fields.
 
@@ -246,4 +153,53 @@ Array of objects:
 4. Do not invent filter conditions the user didn't ask for.
 5. When the user says "all files" or "everything", use no filters.
 6. The user's description of property names may not match exactly — find the closest match from the property analysis above.`;
+}
+
+// ---------------------------------------------------------------------------
+// Public API
+// ---------------------------------------------------------------------------
+
+export async function fillFormWithAI(
+  options: AIFillOptions,
+): Promise<AIFormFillerResult> {
+  if (!options.userPrompt.trim()) {
+    throw new AIFormFillerError(
+      "Please enter a description of what you want to do.",
+    );
+  }
+
+  const { directory, propertyContext, enrichedPrompt } =
+    await resolveDirectoryAndAnalyze(options);
+
+  options.onProgress?.({
+    stage: "operations",
+    message: "Filling operations...",
+  });
+
+  const content = await callAIWithErrorWrapping(
+    options.provider,
+    options.apiKey,
+    options.model,
+    buildStage2SystemPrompt(propertyContext),
+    STAGE2_JSON_SCHEMA as Record<string, unknown>,
+    "batch_operation",
+    enrichedPrompt,
+    "Operations",
+  );
+
+  try {
+    const parsed = JSON.parse(content) as Omit<
+      AIFormFillerResult,
+      "folderPath" | "includeSubfolders"
+    >;
+    return {
+      folderPath: directory.folderPath,
+      includeSubfolders: directory.includeSubfolders,
+      ...parsed,
+    };
+  } catch {
+    throw new AIFormFillerError(
+      "Failed to parse AI response. Please try again.",
+    );
+  }
 }
