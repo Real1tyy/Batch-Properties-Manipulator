@@ -1,16 +1,16 @@
 import { Menu, Modal, Notice, Platform } from "obsidian";
 import type { App, TFile } from "obsidian";
 import type {
-  Operation,
   OperationScope,
   FileFilter,
   ValueType,
-  ListMode,
   DeleteMode,
   PropertyAction,
-  PropertySetAction,
+  MinimizedBatchModalState,
+  SetPairState,
+  ModalMode,
 } from "../../types";
-import { EMPTY_FILTER } from "../../types";
+import { EMPTY_FILTER, createDefaultSetPair } from "../../types";
 import type { CommandManager } from "@real1ty-obsidian-plugins";
 import type { HistoryStore } from "../../core/history-store";
 import type { SettingsStore } from "../../core/settings-store";
@@ -25,10 +25,7 @@ import {
 } from "../../core/property-analyzer";
 import type { AnalysisResult } from "../../core/property-analyzer";
 import { buildDeleteCommands } from "../../core/file-deleter";
-import { executeCommandsConcurrently } from "../../core/concurrent-executor";
-import { MacroCommand } from "@real1ty-obsidian-plugins";
 import { MinimizedBatchModalManager } from "../../core/minimized-modal-manager";
-import type { MinimizedBatchModalState } from "../../core/minimized-modal-manager";
 import {
   fillFormWithAI,
   fillScopeWithAI,
@@ -41,25 +38,19 @@ import type {
 } from "../../core/ai-form-filler";
 import { AI_DEFAULTS, PLUGIN_ID, VALUE_TYPES } from "../../constants";
 import { DiffModal } from "./diff-modal";
-import { ProgressModal } from "./progress-modal";
 import { SetPropertyModal } from "./set-property-modal";
-
-type ModalMode = "properties" | "deleteFiles" | "orderProperties";
-
-type SetPairState = Omit<PropertySetAction, "type"> & { key: string };
-
-function createDefaultSetPair(): SetPairState {
-  return {
-    key: "",
-    valueType: "string",
-    stringValue: "",
-    numberValue: "",
-    booleanValue: false,
-    listValues: [""],
-    listMode: "replace",
-    objectValue: "",
-  };
-}
+import {
+  buildCollectOptions,
+  buildOperations,
+} from "../../core/operation-builder";
+import { executeWithProgress } from "../../core/execution-orchestrator";
+import { VALUE_TYPE_CONFIG } from "../../core/value-type-config";
+import { renderCollapsibleSection } from "../widgets/collapsible-section";
+import {
+  renderPaginatedFileList,
+  copyToClipboard,
+} from "../widgets/paginated-file-list";
+import { renderValueWidget } from "../widgets/value-widget-renderer";
 
 export class BatchOperationModal extends Modal {
   private folderPath: string;
@@ -397,7 +388,7 @@ export class BatchOperationModal extends Modal {
     const modelInfo = this.resolveAIModel();
     if (!modelInfo) return;
 
-    this.renderCollapsibleSection(container, "AI Assistant", (body) => {
+    this.renderSection(container, "AI Assistant", (body) => {
       const resolved = this.resolveAIApiKey();
       if (!resolved) {
         body.addClass("bpm-ai-section");
@@ -501,35 +492,26 @@ export class BatchOperationModal extends Modal {
         const selectedPrompts = this.settingsStore.currentSettings.customPrompts
           .filter((p) => this.selectedPromptIds.has(p.id))
           .map((p) => ({ title: p.title, content: p.content }));
-        const promptsArg =
-          selectedPrompts.length > 0 ? selectedPrompts : undefined;
+
+        const aiOptions = {
+          app: this.app,
+          apiKey: resolved.apiKey,
+          model: resolved.model,
+          provider: resolved.provider,
+          userPrompt: this.aiPromptText,
+          currentFolderPath: this.folderPath,
+          currentIncludeSubfolders: this.includeSubfolders,
+          onProgress,
+          customPrompts:
+            selectedPrompts.length > 0 ? selectedPrompts : undefined,
+        };
 
         if (this.isScopeOnlyMode) {
-          const result = await fillScopeWithAI(
-            this.app,
-            resolved.apiKey,
-            resolved.model,
-            resolved.provider,
-            this.aiPromptText,
-            this.folderPath,
-            this.includeSubfolders,
-            onProgress,
-            promptsArg,
-          );
+          const result = await fillScopeWithAI(aiOptions);
           this.pushSnapshot();
           this.applyScopeResult(result);
         } else {
-          const result = await fillFormWithAI(
-            this.app,
-            resolved.apiKey,
-            resolved.model,
-            resolved.provider,
-            this.aiPromptText,
-            this.folderPath,
-            this.includeSubfolders,
-            onProgress,
-            promptsArg,
-          );
+          const result = await fillFormWithAI(aiOptions);
           this.pushSnapshot();
           this.applyAIResult(result);
         }
@@ -608,35 +590,7 @@ export class BatchOperationModal extends Modal {
             pair.key = sp.key;
             pair.valueType = sp.valueType;
             pair.listMode = sp.listMode;
-
-            switch (sp.valueType) {
-              case "string":
-              case "date":
-              case "datetime":
-                pair.stringValue = sp.value;
-                break;
-              case "number":
-                pair.numberValue = sp.value;
-                break;
-              case "boolean":
-                pair.booleanValue = sp.value === "true";
-                break;
-              case "list":
-                try {
-                  const parsed = JSON.parse(sp.value) as string[];
-                  pair.listValues =
-                    Array.isArray(parsed) && parsed.length > 0
-                      ? parsed.map(String)
-                      : [""];
-                } catch {
-                  pair.listValues = [sp.value];
-                }
-                break;
-              case "object":
-                pair.objectValue = sp.value;
-                break;
-            }
-
+            VALUE_TYPE_CONFIG[sp.valueType].parseAI(sp.value, pair);
             return pair;
           })
         : [createDefaultSetPair()];
@@ -688,34 +642,19 @@ export class BatchOperationModal extends Modal {
     });
   }
 
-  private renderCollapsibleSection(
+  private renderSection(
     container: HTMLElement,
     label: string,
     renderBody: (body: HTMLElement) => void,
     startCollapsed = false,
   ): HTMLElement {
-    const collapsed = this.collapsedSections.get(label) ?? startCollapsed;
-
-    const section = container.createDiv({ cls: "bpm-section" });
-    const header = section.createDiv({ cls: "bpm-section-header" });
-    const toggle = header.createSpan({
-      cls: "bpm-toggle-icon",
-      text: collapsed ? "▶" : "▼",
-    });
-    header.createSpan({ text: label });
-
-    const body = section.createDiv({ cls: "bpm-section-body" });
-    if (collapsed) body.addClass("bpm-hidden");
-    renderBody(body);
-
-    header.addEventListener("click", () => {
-      const hidden = body.hasClass("bpm-hidden");
-      body.toggleClass("bpm-hidden", !hidden);
-      toggle.setText(hidden ? "▼" : "▶");
-      this.collapsedSections.set(label, !hidden);
-    });
-
-    return section;
+    return renderCollapsibleSection(
+      container,
+      label,
+      this.collapsedSections,
+      renderBody,
+      startCollapsed,
+    );
   }
 
   private get operationScope(): OperationScope {
@@ -729,7 +668,7 @@ export class BatchOperationModal extends Modal {
   }
 
   private renderScopeSection(container: HTMLElement): void {
-    this.renderCollapsibleSection(
+    this.renderSection(
       container,
       "Scope",
       (body) => {
@@ -772,7 +711,7 @@ export class BatchOperationModal extends Modal {
   }
 
   private renderFilterSection(container: HTMLElement): void {
-    this.renderCollapsibleSection(
+    this.renderSection(
       container,
       "Filter",
       (body) => {
@@ -859,7 +798,7 @@ export class BatchOperationModal extends Modal {
   }
 
   private async runAnalysis(): Promise<void> {
-    const collectOptions = this.buildCollectOptions();
+    const collectOptions = this.getCollectOptions();
 
     this.analysisResult = await analyzeProperties(this.app, collectOptions);
     this.matchedFiles = await collectAndFilterFiles(this.app, collectOptions);
@@ -957,11 +896,11 @@ export class BatchOperationModal extends Modal {
     if (this.matchedFiles.length === 0) return;
 
     const paths = this.matchedFiles.map((f) => f.path);
-    this.renderCollapsibleSection(
+    this.renderSection(
       container,
       `Matched Files (${this.matchedFiles.length})`,
       (body) => {
-        this.renderPaginatedFileList(body, paths, true);
+        this.renderFileList(body, paths, true);
       },
       true,
     );
@@ -981,7 +920,7 @@ export class BatchOperationModal extends Modal {
 
     const isPropertiesMode = this.mode === "properties";
 
-    this.renderCollapsibleSection(
+    this.renderSection(
       container,
       `Properties (${result.properties.length})`,
       (body) => {
@@ -1027,10 +966,7 @@ export class BatchOperationModal extends Modal {
 
       const keyCell = row.createEl("td", { cls: "bpm-prop-key bpm-copyable" });
       keyCell.setText(stat.key);
-      keyCell.addEventListener(
-        "click",
-        () => void this.copyToClipboard(stat.key),
-      );
+      keyCell.addEventListener("click", () => void copyToClipboard(stat.key));
 
       row.createEl("td", {
         text: `${stat.fileCount} / ${result.matchedFileCount}`,
@@ -1050,7 +986,7 @@ export class BatchOperationModal extends Modal {
         valueCell.addClass("bpm-copyable");
         valueCell.addEventListener(
           "click",
-          () => void this.copyToClipboard(display),
+          () => void copyToClipboard(display),
         );
       } else {
         valueCell.setText("(varies)");
@@ -1081,22 +1017,7 @@ export class BatchOperationModal extends Modal {
   private formatSetActionPreview(
     action: PropertyAction & { type: "set" },
   ): string {
-    switch (action.valueType) {
-      case "string":
-      case "date":
-      case "datetime":
-        return action.stringValue || '""';
-      case "number":
-        return action.numberValue || "0";
-      case "boolean":
-        return String(action.booleanValue);
-      case "list": {
-        const items = action.listValues.filter((v) => v.trim() !== "");
-        return `[${items.length} item${items.length === 1 ? "" : "s"}]`;
-      }
-      case "object":
-        return action.objectValue ? "{ ... }" : "{}";
-    }
+    return VALUE_TYPE_CONFIG[action.valueType].formatPreview(action);
   }
 
   private showPropertyContextMenu(event: MouseEvent, key: string): void {
@@ -1150,69 +1071,19 @@ export class BatchOperationModal extends Modal {
     menu.showAtMouseEvent(event);
   }
 
-  private async copyToClipboard(text: string): Promise<void> {
-    await navigator.clipboard.writeText(text);
-    new Notice(`Copied: ${text.length > 40 ? text.slice(0, 40) + "…" : text}`);
-  }
-
-  private renderPaginatedFileList(
+  private renderFileList(
     container: HTMLElement,
     paths: string[],
     copyable: boolean,
   ): void {
-    const listEl = container.createDiv({ cls: "bpm-file-list" });
-    let visibleCount = Math.min(
-      this.settingsStore.currentSettings.fileListPageSize,
-      paths.length,
-    );
-
-    const renderItems = () => {
-      listEl.empty();
-      const visible = paths.slice(0, visibleCount);
-      for (const path of visible) {
-        const item = listEl.createDiv({
-          cls: `bpm-file-list-item${copyable ? " bpm-copyable" : ""}`,
-          text: path,
-        });
-        if (copyable) {
-          item.addEventListener("click", () => void this.copyToClipboard(path));
-        }
-        item.addEventListener("mouseenter", (e) => {
-          this.emitHoverPreview(item, e, path);
-        });
-      }
-
-      if (visibleCount < paths.length) {
-        const remaining = paths.length - visibleCount;
-        const loadMoreBtn = listEl.createEl("button", {
-          text: `Load more (${remaining} remaining)`,
-          cls: "bpm-btn bpm-btn-load-more",
-        });
-        loadMoreBtn.addEventListener("click", () => {
-          visibleCount = Math.min(
-            visibleCount + this.settingsStore.currentSettings.fileListPageSize,
-            paths.length,
-          );
-          renderItems();
-        });
-      }
-    };
-
-    renderItems();
-  }
-
-  private emitHoverPreview(
-    targetEl: HTMLElement,
-    event: MouseEvent,
-    linktext: string,
-  ): void {
-    this.app.workspace.trigger("hover-link", {
-      event,
-      source: PLUGIN_ID,
+    renderPaginatedFileList({
+      app: this.app,
+      container,
+      paths,
+      pageSize: this.settingsStore.currentSettings.fileListPageSize,
+      copyable,
+      hoverSourceId: PLUGIN_ID,
       hoverParent: this.containerEl,
-      targetEl,
-      linktext,
-      sourcePath: this.app.workspace.getActiveFile()?.path ?? "",
     });
   }
 
@@ -1221,7 +1092,7 @@ export class BatchOperationModal extends Modal {
       this.matchedFiles.length > 0
         ? `Files to Delete (${this.matchedFiles.length})`
         : "Files to Delete";
-    this.renderCollapsibleSection(
+    this.renderSection(
       container,
       label,
       (body) => {
@@ -1239,7 +1110,7 @@ export class BatchOperationModal extends Modal {
         });
 
         const paths = this.matchedFiles.map((f) => f.path);
-        this.renderPaginatedFileList(body, paths, false);
+        this.renderFileList(body, paths, false);
       },
       true,
     );
@@ -1283,7 +1154,7 @@ export class BatchOperationModal extends Modal {
   }
 
   private renderAddPropertiesSection(container: HTMLElement): void {
-    this.renderCollapsibleSection(
+    this.renderSection(
       container,
       "Add New Properties",
       (body) => {
@@ -1333,8 +1204,7 @@ export class BatchOperationModal extends Modal {
             const valueCell = wrapper.createDiv({ cls: "bpm-value-cell" });
 
             const renderValueInput = () => {
-              valueCell.empty();
-              this.renderValueWidget(valueCell, pair, index);
+              this.renderSetPairValueWidget(valueCell, pair);
             };
 
             renderValueInput();
@@ -1363,140 +1233,18 @@ export class BatchOperationModal extends Modal {
     );
   }
 
-  private renderValueWidget(
+  private renderSetPairValueWidget(
     container: HTMLElement,
     pair: SetPairState,
-    index: number,
   ): void {
-    switch (pair.valueType) {
-      case "string": {
-        const input = container.createEl("input", {
-          type: "text",
-          placeholder: "value",
-        });
-        input.value = pair.stringValue;
-        input.addEventListener("input", () => {
-          this.setPairs[index].stringValue = input.value;
-          this.debouncedSnapshot();
-        });
-        break;
-      }
-      case "number": {
-        const input = container.createEl("input", {
-          type: "number",
-          placeholder: "0",
-        });
-        input.value = pair.numberValue;
-        input.addEventListener("input", () => {
-          this.setPairs[index].numberValue = input.value;
-          this.debouncedSnapshot();
-        });
-        break;
-      }
-      case "boolean": {
-        const wrapper = container.createDiv({ cls: "bpm-checkbox-wrapper" });
-        const checkbox = wrapper.createEl("input", { type: "checkbox" });
-        checkbox.checked = pair.booleanValue;
-        wrapper.createEl("label", {
-          text: pair.booleanValue ? "true" : "false",
-        });
-        checkbox.addEventListener("change", () => {
-          this.setPairs[index].booleanValue = checkbox.checked;
-          wrapper
-            .querySelector("label")!
-            .setText(checkbox.checked ? "true" : "false");
-          this.debouncedSnapshot();
-        });
-        break;
-      }
-      case "list": {
-        const modeRow = container.createDiv({ cls: "bpm-row bpm-list-mode" });
-        modeRow.createEl("label", { text: "Mode:" });
-        const modeSelect = modeRow.createEl("select", { cls: "bpm-select" });
-        modeSelect.createEl("option", { text: "Replace", value: "replace" });
-        modeSelect.createEl("option", { text: "Append", value: "append" });
-        modeSelect.value = pair.listMode;
-        modeSelect.addEventListener("change", () => {
-          this.setPairs[index].listMode = modeSelect.value as ListMode;
-          this.debouncedSnapshot();
-        });
-
-        const listEditor = container.createDiv({ cls: "bpm-list-editor" });
-
-        const renderList = () => {
-          listEditor.empty();
-          pair.listValues.forEach((val, vi) => {
-            const itemRow = listEditor.createDiv({ cls: "bpm-list-item" });
-            const itemInput = itemRow.createEl("input", {
-              type: "text",
-              placeholder: "list item",
-            });
-            itemInput.value = val;
-            itemInput.addEventListener("input", () => {
-              this.setPairs[index].listValues[vi] = itemInput.value;
-              this.debouncedSnapshot();
-            });
-            const removeItemBtn = itemRow.createEl("button", {
-              text: "✕",
-              cls: "bpm-btn-icon",
-            });
-            removeItemBtn.addEventListener("click", () => {
-              this.setPairs[index].listValues.splice(vi, 1);
-              if (this.setPairs[index].listValues.length === 0) {
-                this.setPairs[index].listValues.push("");
-              }
-              renderList();
-            });
-          });
-          const addItemBtn = listEditor.createEl("button", {
-            text: "+ Add item",
-            cls: "bpm-btn bpm-btn-add",
-          });
-          addItemBtn.addEventListener("click", () => {
-            this.setPairs[index].listValues.push("");
-            renderList();
-          });
-        };
-
-        renderList();
-        break;
-      }
-      case "date": {
-        const input = container.createEl("input", { type: "date" });
-        input.value = pair.stringValue;
-        input.addEventListener("input", () => {
-          this.setPairs[index].stringValue = input.value;
-          this.debouncedSnapshot();
-        });
-        break;
-      }
-      case "datetime": {
-        const input = container.createEl("input", { type: "datetime-local" });
-        input.value = pair.stringValue;
-        input.addEventListener("input", () => {
-          this.setPairs[index].stringValue = input.value;
-          this.debouncedSnapshot();
-        });
-        break;
-      }
-      case "object": {
-        const textarea = container.createEl("textarea", {
-          cls: "bpm-object-editor",
-          placeholder: '{ "key": "value" }',
-        });
-        textarea.value = pair.objectValue;
-        textarea.rows = 4;
-        textarea.addEventListener("input", () => {
-          this.setPairs[index].objectValue = textarea.value;
-          this.debouncedSnapshot();
-        });
-        break;
-      }
-    }
+    renderValueWidget(container, {
+      state: pair,
+      onChange: () => this.debouncedSnapshot(),
+    });
   }
 
   private renderTransformSection(container: HTMLElement): void {
-    this.renderCollapsibleSection(
+    this.renderSection(
       container,
       "Transform (JavaScript)",
       (body) => {
@@ -1529,7 +1277,7 @@ export class BatchOperationModal extends Modal {
       return;
     }
 
-    this.renderCollapsibleSection(
+    this.renderSection(
       container,
       `Property Order (${this.propertyOrder.length})`,
       (body) => {
@@ -1760,53 +1508,31 @@ export class BatchOperationModal extends Modal {
         return;
       }
 
-      const { propertyConcurrency } = this.settingsStore.currentSettings;
-      const commands = result.macroCommand.getCommands();
-
-      const progressModal = new ProgressModal(
-        this.app,
-        commands.length,
-        "Reordering properties",
-      );
       this.forceClose();
-      progressModal.open();
+      const { executedCount } = await executeWithProgress(
+        this.app,
+        {
+          commands: result.macroCommand.getCommands(),
+          concurrency: this.settingsStore.currentSettings.propertyConcurrency,
+          label: "Reordering properties",
+          buildHistoryRun: (executedMacro, _count, runId) => ({
+            type: "reorder",
+            id: runId,
+            timestamp: new Date(),
+            scope: this.operationScope,
+            scopePath: this.folderPath,
+            includeSubfolders: this.includeSubfolders,
+            fileCount: result.fileCount,
+            reorderedFileCount: executedCount,
+            macroCommand: executedMacro,
+            undone: false,
+          }),
+        },
+        this.commandManager,
+        this.historyStore,
+      );
 
-      const { executed, errors: execErrors } =
-        await executeCommandsConcurrently(
-          commands,
-          propertyConcurrency,
-          (completed) => progressModal.updateProgress(completed),
-        );
-
-      if (executed.length === 0) {
-        progressModal.showError("No changes applied — all operations failed.");
-        return;
-      }
-
-      const executedMacro = MacroCommand.fromExecuted(executed);
-      this.commandManager.registerExecutedCommand(executedMacro);
-
-      const runId = `${Date.now()}-${Math.random().toString(36).slice(2)}`;
-      this.historyStore.add({
-        type: "reorder",
-        id: runId,
-        timestamp: new Date(),
-        scope: this.operationScope,
-        scopePath: this.folderPath,
-        includeSubfolders: this.includeSubfolders,
-        fileCount: result.fileCount,
-        reorderedFileCount: executed.length,
-        macroCommand: executedMacro,
-        undone: false,
-      });
-
-      progressModal.showComplete(executed.length, execErrors.length);
-
-      new Notice(`Reordered properties in ${executed.length} file(s).`);
-
-      if (execErrors.length > 0) {
-        new Notice(`${execErrors.length} file(s) had errors and were skipped.`);
-      }
+      new Notice(`Reordered properties in ${executedCount} file(s).`);
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
       new Notice(`Apply failed: ${message}`);
@@ -1829,117 +1555,30 @@ export class BatchOperationModal extends Modal {
     applyBtn.addEventListener("click", () => void this.runApply());
   }
 
-  private buildCollectOptions() {
-    return {
-      scope: this.operationScope,
-      scopePath: this.folderPath,
+  private getCollectOptions() {
+    return buildCollectOptions({
+      folderPath: this.folderPath,
       includeSubfolders: this.includeSubfolders,
       filter: this.filter,
-    };
+      propertyActions: this.propertyActions,
+      setPairs: this.setPairs,
+      transformCode: this.transformCode,
+    });
   }
 
-  private buildOperations(): Operation[] {
-    const ops: Operation[] = [];
-
-    // 1. Property actions from the analysis table: deletes first, then sets
-    for (const [key, action] of this.propertyActions) {
-      if (action.type === "delete") {
-        ops.push({
-          type: "delete",
-          key,
-          deleteMode: action.deleteMode,
-          valuesToRemove: action.valuesToRemove.filter((v) => v.trim() !== ""),
-        });
-      }
-    }
-    for (const [key, action] of this.propertyActions) {
-      if (action.type === "set") {
-        const value = this.resolveSetActionValue(key, action);
-        if (value === undefined) continue;
-        ops.push({
-          type: "set",
-          key,
-          value,
-          valueType: action.valueType,
-          listMode: action.listMode,
-        });
-      }
-    }
-
-    // 2. Add new properties section
-    for (const pair of this.setPairs) {
-      const trimmedKey = pair.key.trim();
-      if (!trimmedKey) continue;
-
-      let value: unknown;
-      switch (pair.valueType) {
-        case "string":
-        case "date":
-        case "datetime":
-          value = pair.stringValue;
-          break;
-        case "number":
-          value = pair.numberValue === "" ? 0 : Number(pair.numberValue);
-          break;
-        case "boolean":
-          value = pair.booleanValue;
-          break;
-        case "list":
-          value = pair.listValues.filter((v) => v.trim() !== "");
-          break;
-        case "object":
-          try {
-            value = JSON.parse(pair.objectValue);
-          } catch {
-            new Notice(`Invalid JSON for property "${trimmedKey}". Skipping.`);
-            continue;
-          }
-          break;
-      }
-
-      ops.push({
-        type: "set",
-        key: trimmedKey,
-        value,
-        valueType: pair.valueType,
-        listMode: pair.listMode,
-      });
-    }
-
-    if (this.transformCode.trim()) {
-      ops.push({ type: "transform", code: this.transformCode });
-    }
-
-    return ops;
-  }
-
-  private resolveSetActionValue(
-    key: string,
-    action: PropertyAction & { type: "set" },
-  ): unknown {
-    switch (action.valueType) {
-      case "string":
-      case "date":
-      case "datetime":
-        return action.stringValue;
-      case "number":
-        return action.numberValue === "" ? 0 : Number(action.numberValue);
-      case "boolean":
-        return action.booleanValue;
-      case "list":
-        return action.listValues.filter((v) => v.trim() !== "");
-      case "object":
-        try {
-          return JSON.parse(action.objectValue);
-        } catch {
-          new Notice(`Invalid JSON for property "${key}". Skipping.`);
-          return undefined;
-        }
-    }
+  private getOperations() {
+    return buildOperations({
+      folderPath: this.folderPath,
+      includeSubfolders: this.includeSubfolders,
+      filter: this.filter,
+      propertyActions: this.propertyActions,
+      setPairs: this.setPairs,
+      transformCode: this.transformCode,
+    });
   }
 
   private async runPreview(): Promise<void> {
-    const operations = this.buildOperations();
+    const operations = this.getOperations();
 
     if (operations.length === 0) {
       new Notice("No operations defined.");
@@ -1948,7 +1587,7 @@ export class BatchOperationModal extends Modal {
 
     try {
       const result = await executeOperations(this.app, {
-        ...this.buildCollectOptions(),
+        ...this.getCollectOptions(),
         operations,
       });
 
@@ -1966,7 +1605,7 @@ export class BatchOperationModal extends Modal {
   }
 
   private async runApply(): Promise<void> {
-    const operations = this.buildOperations();
+    const operations = this.getOperations();
 
     if (operations.length === 0) {
       new Notice("No operations defined.");
@@ -1975,7 +1614,7 @@ export class BatchOperationModal extends Modal {
 
     try {
       const result = await executeOperations(this.app, {
-        ...this.buildCollectOptions(),
+        ...this.getCollectOptions(),
         operations,
       });
 
@@ -1984,59 +1623,37 @@ export class BatchOperationModal extends Modal {
         return;
       }
 
-      const { propertyConcurrency } = this.settingsStore.currentSettings;
-      const commands = result.macroCommand.getCommands();
-
-      const progressModal = new ProgressModal(
-        this.app,
-        commands.length,
-        "Applying changes",
-      );
       this.forceClose();
-      progressModal.open();
+      const { executedCount, errorCount } = await executeWithProgress(
+        this.app,
+        {
+          commands: result.macroCommand.getCommands(),
+          concurrency: this.settingsStore.currentSettings.propertyConcurrency,
+          label: "Applying changes",
+          buildHistoryRun: (executedMacro, _count, runId) => ({
+            type: "properties",
+            id: runId,
+            timestamp: new Date(),
+            scope: this.operationScope,
+            scopePath: this.folderPath,
+            includeSubfolders: this.includeSubfolders,
+            fileCount: result.fileCount,
+            diffs: result.diffs,
+            macroCommand: executedMacro,
+            undone: false,
+          }),
+        },
+        this.commandManager,
+        this.historyStore,
+      );
 
-      const { executed, errors: execErrors } =
-        await executeCommandsConcurrently(
-          commands,
-          propertyConcurrency,
-          (completed, total) => progressModal.updateProgress(completed),
-        );
-
-      if (executed.length === 0) {
-        progressModal.showError("No changes applied — all operations failed.");
-        return;
-      }
-
-      const executedMacro = MacroCommand.fromExecuted(executed);
-      this.commandManager.registerExecutedCommand(executedMacro);
-
-      const runId = `${Date.now()}-${Math.random().toString(36).slice(2)}`;
-      this.historyStore.add({
-        type: "properties",
-        id: runId,
-        timestamp: new Date(),
-        scope: this.operationScope,
-        scopePath: this.folderPath,
-        includeSubfolders: this.includeSubfolders,
-        fileCount: result.fileCount,
-        diffs: result.diffs,
-        macroCommand: executedMacro,
-        undone: false,
-      });
-
-      const totalErrors = result.errors.length + execErrors.length;
-      progressModal.showComplete(executed.length, totalErrors);
-
+      const totalErrors = result.errors.length + errorCount;
       console.log(
-        `[BPM] Batch property edit complete: ${executed.length} succeeded, ${totalErrors} failed, ${result.diffs.length} files changed`,
+        `[BPM] Batch property edit complete: ${executedCount} succeeded, ${totalErrors} failed, ${result.diffs.length} files changed`,
       );
 
       new DiffModal(this.app, result.diffs, "Applied Changes").open();
       new Notice(`Applied changes to ${result.diffs.length} file(s).`);
-
-      if (totalErrors > 0) {
-        new Notice(`${totalErrors} file(s) had errors and were skipped.`);
-      }
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
       new Notice(`Apply failed: ${message}`);
@@ -2050,56 +1667,33 @@ export class BatchOperationModal extends Modal {
     }
 
     const macro = buildDeleteCommands(this.app, this.matchedFiles);
-    const { deletionConcurrency } = this.settingsStore.currentSettings;
-    const commands = macro.getCommands();
+    const deletedPaths = this.matchedFiles.map((f) => f.path);
 
-    const progressModal = new ProgressModal(
-      this.app,
-      commands.length,
-      "Deleting files",
-    );
     this.forceClose();
-    progressModal.open();
-
-    const { executed, errors } = await executeCommandsConcurrently(
-      commands,
-      deletionConcurrency,
-      (completed, total) => progressModal.updateProgress(completed),
+    const { executedCount } = await executeWithProgress(
+      this.app,
+      {
+        commands: macro.getCommands(),
+        concurrency: this.settingsStore.currentSettings.deletionConcurrency,
+        label: "Deleting files",
+        buildHistoryRun: (executedMacro, count, runId) => ({
+          type: "deleteFiles",
+          id: runId,
+          timestamp: new Date(),
+          scope: this.operationScope,
+          scopePath: this.folderPath,
+          includeSubfolders: this.includeSubfolders,
+          fileCount: this.matchedFiles.length,
+          deletedFilePaths: deletedPaths.slice(0, count),
+          macroCommand: executedMacro,
+          undone: false,
+        }),
+      },
+      this.commandManager,
+      this.historyStore,
     );
 
-    if (executed.length === 0) {
-      progressModal.showError("No files were deleted.");
-      return;
-    }
-
-    const executedMacro = new MacroCommand(executed);
-    this.commandManager.registerExecutedCommand(executedMacro);
-
-    const deletedPaths = this.matchedFiles
-      .slice(0, executed.length)
-      .map((f) => f.path);
-    const runId = `${Date.now()}-${Math.random().toString(36).slice(2)}`;
-    this.historyStore.add({
-      type: "deleteFiles",
-      id: runId,
-      timestamp: new Date(),
-      scope: this.operationScope,
-      scopePath: this.folderPath,
-      includeSubfolders: this.includeSubfolders,
-      fileCount: this.matchedFiles.length,
-      deletedFilePaths: deletedPaths,
-      macroCommand: executedMacro,
-      undone: false,
-    });
-
-    progressModal.showComplete(executed.length, errors.length);
-
-    console.log(
-      `[BPM] Batch file deletion complete: ${executed.length} deleted, ${errors.length} failed`,
-    );
-
-    new Notice(
-      `Deleted ${executed.length} file(s).${errors.length > 0 ? ` ${errors.length} file(s) had errors.` : ""}`,
-    );
+    console.log(`[BPM] Batch file deletion complete: ${executedCount} deleted`);
+    new Notice(`Deleted ${executedCount} file(s).`);
   }
 }

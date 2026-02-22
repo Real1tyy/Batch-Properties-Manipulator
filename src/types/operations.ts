@@ -71,8 +71,7 @@ export type HistoryRun = OperationRun | FileDeleteRun | ReorderRun;
 
 export type PropertyDeleteAction = Omit<DeleteOp, "key">;
 
-export interface PropertySetAction {
-  type: "set";
+export interface ValueFields {
   valueType: ValueType;
   stringValue: string;
   numberValue: string;
@@ -80,6 +79,10 @@ export interface PropertySetAction {
   listValues: string[];
   listMode: ListMode;
   objectValue: string;
+}
+
+export interface PropertySetAction extends ValueFields {
+  type: "set";
 }
 
 export type PropertyAction = PropertyDeleteAction | PropertySetAction;

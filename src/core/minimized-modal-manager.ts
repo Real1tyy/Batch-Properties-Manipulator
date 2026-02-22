@@ -1,27 +1,7 @@
 import { Notice } from "obsidian";
-import type { App } from "obsidian";
-import type { FileFilter, PropertyAction, PropertySetAction } from "../types";
-import type { CommandManager } from "@real1ty-obsidian-plugins";
-import type { HistoryStore } from "./history-store";
-import type { SettingsStore } from "./settings-store";
-import { BatchOperationModal } from "../components/modals/batch-operation-modal";
+import type { MinimizedBatchModalState } from "../types";
 
-type ModalMode = "properties" | "deleteFiles" | "orderProperties";
-
-export interface MinimizedBatchModalState {
-  mode: ModalMode;
-  folderPath: string;
-  includeSubfolders: boolean;
-  filter: FileFilter;
-  deleteKeys?: Array<{
-    key: string;
-    deleteMode: string;
-    valuesToRemove: string[];
-  }>;
-  propertyActions?: Array<{ key: string; action: PropertyAction }>;
-  setPairs: Array<Omit<PropertySetAction, "type"> & { key: string }>;
-  transformCode: string;
-}
+export type RestoreModalCallback = (state: MinimizedBatchModalState) => void;
 
 class MinimizedBatchModalManagerClass {
   private static readonly MAX_HISTORY = 50;
@@ -29,6 +9,11 @@ class MinimizedBatchModalManagerClass {
   private state: MinimizedBatchModalState | null = null;
   private undoStack: MinimizedBatchModalState[] = [];
   private redoStack: MinimizedBatchModalState[] = [];
+  private restoreCallback: RestoreModalCallback | null = null;
+
+  registerRestoreCallback(callback: RestoreModalCallback): void {
+    this.restoreCallback = callback;
+  }
 
   saveState(state: MinimizedBatchModalState): void {
     this.state = state;
@@ -86,28 +71,20 @@ class MinimizedBatchModalManagerClass {
     this.redoStack = [];
   }
 
-  restoreModal(
-    app: App,
-    commandManager: CommandManager,
-    historyStore: HistoryStore,
-    settingsStore: SettingsStore,
-  ): void {
+  restoreModal(): void {
     const state = this.state;
     if (!state) {
       new Notice("No minimized modal to restore");
       return;
     }
 
+    if (!this.restoreCallback) {
+      new Notice("Cannot restore: no restore handler registered");
+      return;
+    }
+
     this.clear();
-    const modal = new BatchOperationModal(
-      app,
-      state.folderPath,
-      commandManager,
-      historyStore,
-      settingsStore,
-    );
-    modal.setRestoreState(state);
-    modal.open();
+    this.restoreCallback(state);
   }
 }
 

@@ -1,21 +1,9 @@
 import { Modal } from "obsidian";
 import type { App } from "obsidian";
-import type { PropertySetAction } from "../../types/operations";
-import type { ValueType, ListMode } from "../../types";
+import type { PropertySetAction, ValueType } from "../../types";
+import { createDefaultSetAction } from "../../types";
 import { VALUE_TYPES } from "../../constants";
-
-function createDefaultSetAction(): PropertySetAction {
-  return {
-    type: "set",
-    valueType: "string",
-    stringValue: "",
-    numberValue: "",
-    booleanValue: false,
-    listValues: [""],
-    listMode: "replace",
-    objectValue: "",
-  };
-}
+import { renderValueWidget } from "../widgets/value-widget-renderer";
 
 export class SetPropertyModal extends Modal {
   private key: string;
@@ -53,11 +41,11 @@ export class SetPropertyModal extends Modal {
     typeSelect.value = this.action.valueType;
 
     this.valueWidgetEl = contentEl.createDiv({ cls: "bpm-value-cell" });
-    this.renderValueWidget();
+    this.renderWidget();
 
     typeSelect.addEventListener("change", () => {
       this.action.valueType = typeSelect.value as ValueType;
-      this.renderValueWidget();
+      this.renderWidget();
     });
 
     const buttonRow = contentEl.createDiv({ cls: "bpm-actions" });
@@ -86,134 +74,14 @@ export class SetPropertyModal extends Modal {
     this.close();
   }
 
-  private renderValueWidget(): void {
+  private renderWidget(): void {
     if (!this.valueWidgetEl) return;
-    this.valueWidgetEl.empty();
-
-    switch (this.action.valueType) {
-      case "string": {
-        const input = this.valueWidgetEl.createEl("input", {
-          type: "text",
-          placeholder: "value",
-        });
-        input.value = this.action.stringValue;
-        input.addEventListener("input", () => {
-          this.action.stringValue = input.value;
-        });
-        break;
-      }
-      case "number": {
-        const input = this.valueWidgetEl.createEl("input", {
-          type: "number",
-          placeholder: "0",
-        });
-        input.value = this.action.numberValue;
-        input.addEventListener("input", () => {
-          this.action.numberValue = input.value;
-        });
-        break;
-      }
-      case "boolean": {
-        const wrapper = this.valueWidgetEl.createDiv({
-          cls: "bpm-checkbox-wrapper",
-        });
-        const checkbox = wrapper.createEl("input", { type: "checkbox" });
-        checkbox.checked = this.action.booleanValue;
-        wrapper.createEl("label", {
-          text: this.action.booleanValue ? "true" : "false",
-        });
-        checkbox.addEventListener("change", () => {
-          this.action.booleanValue = checkbox.checked;
-          wrapper
-            .querySelector("label")!
-            .setText(checkbox.checked ? "true" : "false");
-        });
-        break;
-      }
-      case "list": {
-        const modeRow = this.valueWidgetEl.createDiv({
-          cls: "bpm-row bpm-list-mode",
-        });
-        modeRow.createEl("label", { text: "Mode:" });
-        const modeSelect = modeRow.createEl("select", { cls: "bpm-select" });
-        modeSelect.createEl("option", { text: "Replace", value: "replace" });
-        modeSelect.createEl("option", { text: "Append", value: "append" });
-        modeSelect.value = this.action.listMode;
-        modeSelect.addEventListener("change", () => {
-          this.action.listMode = modeSelect.value as ListMode;
-        });
-
-        const listEditor = this.valueWidgetEl.createDiv({
-          cls: "bpm-list-editor",
-        });
-
-        const renderList = () => {
-          listEditor.empty();
-          this.action.listValues.forEach((val, vi) => {
-            const itemRow = listEditor.createDiv({ cls: "bpm-list-item" });
-            const itemInput = itemRow.createEl("input", {
-              type: "text",
-              placeholder: "list item",
-            });
-            itemInput.value = val;
-            itemInput.addEventListener("input", () => {
-              this.action.listValues[vi] = itemInput.value;
-            });
-            const removeItemBtn = itemRow.createEl("button", {
-              text: "✕",
-              cls: "bpm-btn-icon",
-            });
-            removeItemBtn.addEventListener("click", () => {
-              this.action.listValues.splice(vi, 1);
-              if (this.action.listValues.length === 0)
-                this.action.listValues.push("");
-              renderList();
-            });
-          });
-          const addItemBtn = listEditor.createEl("button", {
-            text: "+ Add item",
-            cls: "bpm-btn bpm-btn-add",
-          });
-          addItemBtn.addEventListener("click", () => {
-            this.action.listValues.push("");
-            renderList();
-          });
-        };
-
-        renderList();
-        break;
-      }
-      case "date": {
-        const input = this.valueWidgetEl.createEl("input", { type: "date" });
-        input.value = this.action.stringValue;
-        input.addEventListener("input", () => {
-          this.action.stringValue = input.value;
-        });
-        break;
-      }
-      case "datetime": {
-        const input = this.valueWidgetEl.createEl("input", {
-          type: "datetime-local",
-        });
-        input.value = this.action.stringValue;
-        input.addEventListener("input", () => {
-          this.action.stringValue = input.value;
-        });
-        break;
-      }
-      case "object": {
-        const textarea = this.valueWidgetEl.createEl("textarea", {
-          cls: "bpm-object-editor",
-          placeholder: '{ "key": "value" }',
-        });
-        textarea.value = this.action.objectValue;
-        textarea.rows = 4;
-        textarea.addEventListener("input", () => {
-          this.action.objectValue = textarea.value;
-        });
-        break;
-      }
-    }
+    renderValueWidget(this.valueWidgetEl, {
+      state: this.action,
+      onChange: () => {
+        /* no-op: SetPropertyModal doesn't debounce snapshots */
+      },
+    });
   }
 
   onClose(): void {

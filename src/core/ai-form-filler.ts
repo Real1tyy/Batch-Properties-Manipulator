@@ -327,38 +327,54 @@ async function resolveDirectory(
   }
 }
 
-export async function fillFormWithAI(
-  app: App,
-  apiKey: string,
-  model: string,
-  provider: AIProvider,
+export interface AIFillOptions {
+  app: App;
+  apiKey: string;
+  model: string;
+  provider: AIProvider;
+  userPrompt: string;
+  currentFolderPath: string;
+  currentIncludeSubfolders: boolean;
+  onProgress?: (progress: AIFillProgress) => void;
+  customPrompts?: Array<{ title: string; content: string }>;
+}
+
+function enrichPrompt(
   userPrompt: string,
-  currentFolderPath: string,
-  currentIncludeSubfolders: boolean,
-  onProgress?: (progress: AIFillProgress) => void,
   customPrompts?: Array<{ title: string; content: string }>,
-): Promise<AIFormFillerResult> {
-  if (!userPrompt.trim()) {
-    throw new AIFormFillerError(
-      "Please enter a description of what you want to do.",
-    );
-  }
+): string {
+  if (!customPrompts || customPrompts.length === 0) return userPrompt;
+  const contextBlock = customPrompts
+    .map((p) => `### ${p.title}\n${p.content}`)
+    .join("\n\n");
+  return `## Custom Context\n${contextBlock}\n\n---\nUser request: ${userPrompt}`;
+}
 
-  // Build enriched prompt with custom context prepended
-  let enrichedPrompt = userPrompt;
-  if (customPrompts && customPrompts.length > 0) {
-    const contextBlock = customPrompts
-      .map((p) => `### ${p.title}\n${p.content}`)
-      .join("\n\n");
-    enrichedPrompt = `## Custom Context\n${contextBlock}\n\n---\nUser request: ${userPrompt}`;
-  }
+async function resolveDirectoryAndAnalyze(
+  options: AIFillOptions,
+): Promise<{
+  directory: Stage1Result;
+  propertyContext: string;
+  enrichedPrompt: string;
+}> {
+  const {
+    app,
+    apiKey,
+    model,
+    provider,
+    userPrompt,
+    currentFolderPath,
+    currentIncludeSubfolders,
+    onProgress,
+    customPrompts,
+  } = options;
 
-  // Step 1: Resolve target directory (skips AI call when directory is already set)
+  const enrichedPrompt = enrichPrompt(userPrompt, customPrompts);
+
   onProgress?.({
     stage: "directory",
     message: "Identifying target directory...",
   });
-
   const directory = await resolveDirectory(
     app,
     apiKey,
@@ -369,54 +385,88 @@ export async function fillFormWithAI(
     currentIncludeSubfolders,
   );
 
-  // Step 2: Analyze properties in the target directory
   onProgress?.({ stage: "analysis", message: "Analyzing properties..." });
-
   const analysis = await analyzeProperties(app, {
     scope: directory.folderPath.trim() ? "folder" : "vault",
     scopePath: directory.folderPath,
     includeSubfolders: directory.includeSubfolders,
   });
 
-  const propertyContext = formatPropertyAnalysis(analysis);
+  return {
+    directory,
+    propertyContext: formatPropertyAnalysis(analysis),
+    enrichedPrompt,
+  };
+}
 
-  // Step 3: Fill filters + operations (single AI call with real property context)
-  onProgress?.({ stage: "operations", message: "Filling operations..." });
-
-  const stage2SystemPrompt = buildStage2SystemPrompt(propertyContext);
-  let stage2Content: string;
-  try {
-    stage2Content = await callAI(
-      provider,
-      apiKey,
-      model,
-      stage2SystemPrompt,
-      STAGE2_JSON_SCHEMA as Record<string, unknown>,
-      "batch_operation",
-      enrichedPrompt,
-    );
-  } catch (error) {
+function callAIWithErrorWrapping(
+  provider: AIProvider,
+  apiKey: string,
+  model: string,
+  systemPrompt: string,
+  schema: Record<string, unknown>,
+  schemaName: string,
+  userPrompt: string,
+  errorPrefix: string,
+): Promise<string> {
+  return callAI(
+    provider,
+    apiKey,
+    model,
+    systemPrompt,
+    schema,
+    schemaName,
+    userPrompt,
+  ).catch((error: unknown) => {
     if (error instanceof AIFormFillerError) {
       throw new AIFormFillerError(
-        `Operations: ${error.message}`,
+        `${errorPrefix}: ${error.message}`,
         error.statusCode,
       );
     }
     throw new AIFormFillerError(
-      "Operations: Failed to parse AI response. Please try again.",
+      `${errorPrefix}: Failed to parse AI response. Please try again.`,
+    );
+  });
+}
+
+export async function fillFormWithAI(
+  options: AIFillOptions,
+): Promise<AIFormFillerResult> {
+  if (!options.userPrompt.trim()) {
+    throw new AIFormFillerError(
+      "Please enter a description of what you want to do.",
     );
   }
 
+  const { directory, propertyContext, enrichedPrompt } =
+    await resolveDirectoryAndAnalyze(options);
+
+  options.onProgress?.({
+    stage: "operations",
+    message: "Filling operations...",
+  });
+
+  const content = await callAIWithErrorWrapping(
+    options.provider,
+    options.apiKey,
+    options.model,
+    buildStage2SystemPrompt(propertyContext),
+    STAGE2_JSON_SCHEMA as Record<string, unknown>,
+    "batch_operation",
+    enrichedPrompt,
+    "Operations",
+  );
+
   try {
-    const stage2 = JSON.parse(stage2Content) as Omit<
+    const parsed = JSON.parse(content) as Omit<
       AIFormFillerResult,
       "folderPath" | "includeSubfolders"
     >;
-
     return {
       folderPath: directory.folderPath,
       includeSubfolders: directory.includeSubfolders,
-      ...stage2,
+      ...parsed,
     };
   } catch {
     throw new AIFormFillerError(
@@ -426,80 +476,29 @@ export async function fillFormWithAI(
 }
 
 export async function fillScopeWithAI(
-  app: App,
-  apiKey: string,
-  model: string,
-  provider: AIProvider,
-  userPrompt: string,
-  currentFolderPath: string,
-  currentIncludeSubfolders: boolean,
-  onProgress?: (progress: AIFillProgress) => void,
-  customPrompts?: Array<{ title: string; content: string }>,
+  options: AIFillOptions,
 ): Promise<AIScopeResult> {
-  if (!userPrompt.trim()) {
+  if (!options.userPrompt.trim()) {
     throw new AIFormFillerError(
       "Please enter a description of which files to target.",
     );
   }
 
-  let enrichedPrompt = userPrompt;
-  if (customPrompts && customPrompts.length > 0) {
-    const contextBlock = customPrompts
-      .map((p) => `### ${p.title}\n${p.content}`)
-      .join("\n\n");
-    enrichedPrompt = `## Custom Context\n${contextBlock}\n\n---\nUser request: ${userPrompt}`;
-  }
+  const { directory, propertyContext, enrichedPrompt } =
+    await resolveDirectoryAndAnalyze(options);
 
-  onProgress?.({
-    stage: "directory",
-    message: "Identifying target directory...",
-  });
+  options.onProgress?.({ stage: "operations", message: "Filling filters..." });
 
-  const directory = await resolveDirectory(
-    app,
-    apiKey,
-    model,
-    provider,
+  const content = await callAIWithErrorWrapping(
+    options.provider,
+    options.apiKey,
+    options.model,
+    buildScopeOnlySystemPrompt(propertyContext),
+    SCOPE_ONLY_JSON_SCHEMA as Record<string, unknown>,
+    "scope_filters",
     enrichedPrompt,
-    currentFolderPath,
-    currentIncludeSubfolders,
+    "Filters",
   );
-
-  onProgress?.({ stage: "analysis", message: "Analyzing properties..." });
-
-  const analysis = await analyzeProperties(app, {
-    scope: directory.folderPath.trim() ? "folder" : "vault",
-    scopePath: directory.folderPath,
-    includeSubfolders: directory.includeSubfolders,
-  });
-
-  const propertyContext = formatPropertyAnalysis(analysis);
-
-  onProgress?.({ stage: "operations", message: "Filling filters..." });
-
-  const systemPrompt = buildScopeOnlySystemPrompt(propertyContext);
-  let content: string;
-  try {
-    content = await callAI(
-      provider,
-      apiKey,
-      model,
-      systemPrompt,
-      SCOPE_ONLY_JSON_SCHEMA as Record<string, unknown>,
-      "scope_filters",
-      enrichedPrompt,
-    );
-  } catch (error) {
-    if (error instanceof AIFormFillerError) {
-      throw new AIFormFillerError(
-        `Filters: ${error.message}`,
-        error.statusCode,
-      );
-    }
-    throw new AIFormFillerError(
-      "Filters: Failed to parse AI response. Please try again.",
-    );
-  }
 
   try {
     const filters = JSON.parse(content) as {
@@ -507,7 +506,6 @@ export async function fillScopeWithAI(
       frontmatterFilter: string;
       contentFilter: string;
     };
-
     return {
       folderPath: directory.folderPath,
       includeSubfolders: directory.includeSubfolders,

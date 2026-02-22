@@ -29,6 +29,18 @@ export default class BatchPropertiesManipulatorPlugin extends Plugin {
       this.historyStore.setLimit(settings.historyLimit);
     });
 
+    MinimizedBatchModalManager.registerRestoreCallback((state) => {
+      const modal = new BatchOperationModal(
+        this.app,
+        state.folderPath,
+        this.commandManager,
+        this.historyStore,
+        this.settingsStore,
+      );
+      modal.setRestoreState(state);
+      modal.open();
+    });
+
     registerFolderContextMenu(
       this,
       this.app,
@@ -132,12 +144,7 @@ export default class BatchPropertiesManipulatorPlugin extends Plugin {
       checkCallback: (checking: boolean) => {
         if (MinimizedBatchModalManager.hasMinimizedModal()) {
           if (!checking) {
-            MinimizedBatchModalManager.restoreModal(
-              this.app,
-              this.commandManager,
-              this.historyStore,
-              this.settingsStore,
-            );
+            MinimizedBatchModalManager.restoreModal();
           }
           return true;
         }
