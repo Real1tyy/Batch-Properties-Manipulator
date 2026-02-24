@@ -79,7 +79,7 @@ export class SettingsNavigation {
       this.navButtons.push(button);
     });
 
-    const searchContainer = navContainer.createDiv(
+    const searchContainer = buttonContainer.createDiv(
       this.css.cls("settings-search"),
     );
     this.searchInput = new TextComponent(searchContainer);
