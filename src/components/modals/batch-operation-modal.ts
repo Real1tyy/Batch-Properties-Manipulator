@@ -25,7 +25,7 @@ import {
 import type { AnalysisResult } from "../../core/property-analyzer";
 import { buildDeleteCommands } from "../../core/file-deleter";
 import { MinimizedBatchModalManager } from "../../core/minimized-modal-manager";
-import type { FormFillerResult, ScopeResult } from "../../core/ai";
+import type { FormFillerResult, ScopeResult, OrderResult } from "../../core/ai";
 import { VALUE_TYPE_CONFIG } from "../../core/value-type-config";
 import { DiffModal } from "./diff-modal";
 import { SetPropertyModal } from "./set-property-modal";
@@ -176,10 +176,13 @@ export class BatchOperationModal extends Modal {
         this.mode,
         this.folderPath,
         this.includeSubfolders,
+        this.propertyOrder,
         (result, isScopeOnly) => {
           this.pushSnapshot();
           if (isScopeOnly) {
             this.applyScopeResult(result as ScopeResult);
+          } else if (this.mode === "orderProperties") {
+            this.applyOrderResult(result as OrderResult);
           } else {
             this.applyFormResult(result as FormFillerResult);
           }
@@ -590,7 +593,7 @@ export class BatchOperationModal extends Modal {
     this.render();
   }
 
-  // ── AI Result Handlers ──────────────────────────────────────────────
+  // ── Result Handlers ─────────────────────────────────────────────────
 
   private applyScopeResult(result: ScopeResult): void {
     this.folderPath = result.folderPath;
@@ -604,6 +607,23 @@ export class BatchOperationModal extends Modal {
     this.analysisResult = null;
     this.matchedFiles = [];
     this.propertyOrder = [];
+    this.orderFiles = [];
+
+    this.render();
+  }
+
+  private applyOrderResult(result: OrderResult): void {
+    this.folderPath = result.folderPath;
+    this.includeSubfolders = result.includeSubfolders;
+    this.filter = {
+      filenameJs: result.filenameFilter,
+      frontmatterJs: result.frontmatterFilter,
+      contentJs: result.contentFilter,
+    };
+
+    this.propertyOrder = result.propertyOrder;
+    this.analysisResult = null;
+    this.matchedFiles = [];
     this.orderFiles = [];
 
     this.render();

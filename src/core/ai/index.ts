@@ -4,10 +4,12 @@ export {
   AIFormFillerError,
   FormFillerResultSchema,
   ScopeResultSchema,
+  OrderResultSchema,
 } from "./types";
 export type {
   FormFillerResult,
   ScopeResult,
+  OrderResult,
   AIFillProgress,
   AIFillOptions,
 } from "./types";

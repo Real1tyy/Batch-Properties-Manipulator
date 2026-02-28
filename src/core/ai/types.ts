@@ -39,10 +39,15 @@ export const FormFillerResultSchema = ScopeResultSchema.extend({
   ),
 });
 
+export const OrderResultSchema = ScopeResultSchema.extend({
+  propertyOrder: z.array(z.string()),
+});
+
 // ── Inferred Types ───────────────────────────────────────────────────────
 
 export type FormFillerResult = z.infer<typeof FormFillerResultSchema>;
 export type ScopeResult = z.infer<typeof ScopeResultSchema>;
+export type OrderResult = z.infer<typeof OrderResultSchema>;
 
 // ── Other Types ──────────────────────────────────────────────────────────
 

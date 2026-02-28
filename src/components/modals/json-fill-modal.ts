@@ -1,8 +1,16 @@
-import { Modal } from "obsidian";
+import { Modal, Notice } from "obsidian";
 import type { App } from "obsidian";
 import type { ModalMode } from "../../types";
-import type { FormFillerResult, ScopeResult } from "../../core/ai";
-import { FormFillerResultSchema, ScopeResultSchema } from "../../core/ai";
+import type {
+  FormFillerResult,
+  ScopeResult,
+  OrderResult,
+} from "../../core/ai/types";
+import {
+  FormFillerResultSchema,
+  ScopeResultSchema,
+  OrderResultSchema,
+} from "../../core/ai/types";
 
 const FULL_TEMPLATE = JSON.stringify(
   {
@@ -34,50 +42,47 @@ const SCOPE_TEMPLATE = JSON.stringify(
   4,
 );
 
-const MODE_CONFIG: Record<
-  ModalMode,
-  { title: string; template: string; buttonLabel: string }
-> = {
-  properties: {
-    title: "Fill Form with JSON",
-    template: FULL_TEMPLATE,
-    buttonLabel: "Fill Form",
-  },
-  deleteFiles: {
-    title: "Fill Filters with JSON",
-    template: SCOPE_TEMPLATE,
-    buttonLabel: "Fill Filters",
-  },
-  orderProperties: {
-    title: "Fill Filters with JSON",
-    template: SCOPE_TEMPLATE,
-    buttonLabel: "Fill Filters",
-  },
+function buildOrderTemplate(propertyOrder: string[]): string {
+  return JSON.stringify(
+    {
+      filenameFilter: "",
+      frontmatterFilter: "",
+      contentFilter: "",
+      propertyOrder,
+    },
+    null,
+    4,
+  );
+}
+
+type JSONFillResult = FormFillerResult | ScopeResult | OrderResult;
+
+const MODE_LABELS: Record<ModalMode, { title: string; buttonLabel: string }> = {
+  properties: { title: "Fill Form with JSON", buttonLabel: "Fill Form" },
+  deleteFiles: { title: "Fill Filters with JSON", buttonLabel: "Fill Filters" },
+  orderProperties: { title: "Fill Order with JSON", buttonLabel: "Fill Order" },
 };
 
 export class JSONFillModal extends Modal {
   private mode: ModalMode;
   private folderPath: string;
   private includeSubfolders: boolean;
-  private onResult: (
-    result: FormFillerResult | ScopeResult,
-    isScopeOnly: boolean,
-  ) => void;
+  private propertyOrder: string[];
+  private onResult: (result: JSONFillResult, isScopeOnly: boolean) => void;
 
   constructor(
     app: App,
     mode: ModalMode,
     folderPath: string,
     includeSubfolders: boolean,
-    onResult: (
-      result: FormFillerResult | ScopeResult,
-      isScopeOnly: boolean,
-    ) => void,
+    propertyOrder: string[],
+    onResult: (result: JSONFillResult, isScopeOnly: boolean) => void,
   ) {
     super(app);
     this.mode = mode;
     this.folderPath = folderPath;
     this.includeSubfolders = includeSubfolders;
+    this.propertyOrder = propertyOrder;
     this.onResult = onResult;
   }
 
@@ -86,18 +91,27 @@ export class JSONFillModal extends Modal {
     contentEl.empty();
     contentEl.addClass("bpm-json-modal");
 
-    const config = MODE_CONFIG[this.mode];
+    const labels = MODE_LABELS[this.mode];
 
-    contentEl.createEl("h3", { text: config.title });
+    contentEl.createEl("h3", { text: labels.title });
 
     const textarea = contentEl.createEl("textarea", {
       cls: "bpm-json-textarea",
     });
-    textarea.value = config.template;
+    textarea.value = this.getTemplate();
 
     const statusEl = contentEl.createDiv({ cls: "bpm-json-status" });
 
     const buttonRow = contentEl.createDiv({ cls: "bpm-actions" });
+
+    const copyBtn = buttonRow.createEl("button", {
+      text: "Copy",
+      cls: "bpm-btn",
+    });
+    copyBtn.addEventListener("click", () => {
+      void navigator.clipboard.writeText(textarea.value);
+      new Notice("JSON copied to clipboard");
+    });
 
     const cancelBtn = buttonRow.createEl("button", {
       text: "Cancel",
@@ -106,12 +120,19 @@ export class JSONFillModal extends Modal {
     cancelBtn.addEventListener("click", () => this.close());
 
     const fillBtn = buttonRow.createEl("button", {
-      text: config.buttonLabel,
+      text: labels.buttonLabel,
       cls: "bpm-btn bpm-btn-cta",
     });
     fillBtn.addEventListener("click", () =>
       this.handleFill(textarea, statusEl),
     );
+  }
+
+  private getTemplate(): string {
+    if (this.mode === "properties") return FULL_TEMPLATE;
+    if (this.mode === "orderProperties")
+      return buildOrderTemplate(this.propertyOrder);
+    return SCOPE_TEMPLATE;
   }
 
   private handleFill(
@@ -124,23 +145,29 @@ export class JSONFillModal extends Modal {
       return;
     }
 
-    let json: unknown;
+    let json: Record<string, unknown>;
     try {
-      json = JSON.parse(raw);
+      json = JSON.parse(raw) as Record<string, unknown>;
     } catch (e) {
       const message = e instanceof Error ? e.message : String(e);
       statusEl.textContent = `Invalid JSON: ${message}`;
       return;
     }
 
-    const isScopeOnly = this.mode !== "properties";
-    const schema = isScopeOnly ? ScopeResultSchema : FormFillerResultSchema;
-
-    const result = schema.safeParse({
-      ...(json as Record<string, unknown>),
+    const payload = {
+      ...json,
       folderPath: this.folderPath,
       includeSubfolders: this.includeSubfolders,
-    });
+    };
+
+    const schema =
+      this.mode === "properties"
+        ? FormFillerResultSchema
+        : this.mode === "orderProperties"
+          ? OrderResultSchema
+          : ScopeResultSchema;
+
+    const result = schema.safeParse(payload);
 
     if (!result.success) {
       const issue = result.error.issues[0];
@@ -149,6 +176,7 @@ export class JSONFillModal extends Modal {
       return;
     }
 
+    const isScopeOnly = this.mode === "deleteFiles";
     this.onResult(result.data, isScopeOnly);
     this.close();
   }
