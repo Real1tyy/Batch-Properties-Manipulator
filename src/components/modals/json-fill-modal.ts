@@ -21,7 +21,7 @@ const FULL_TEMPLATE = JSON.stringify(
     ],
   },
   null,
-  2,
+  4,
 );
 
 const SCOPE_TEMPLATE = JSON.stringify(
@@ -31,7 +31,7 @@ const SCOPE_TEMPLATE = JSON.stringify(
     contentFilter: "",
   },
   null,
-  2,
+  4,
 );
 
 const MODE_CONFIG: Record<

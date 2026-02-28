@@ -10,15 +10,14 @@ Fill the batch operation form by pasting a JSON object — no API key required. 
 
 1. Open the batch operations modal.
 2. Click the **JSON** button in the header bar (left of the undo/redo buttons).
-3. A new modal opens with a textarea for your JSON.
-4. Click **Show Schema** to see an annotated example of the expected format.
-5. Paste or type your JSON, then click **Fill Form** (or **Fill Filters** in Delete Files / Order Properties tabs).
+3. A new modal opens with a textarea pre-filled with the empty JSON template for the current tab.
+4. Edit the fields to match your needs, then click **Fill Form** (or **Fill Filters** in Delete Files / Order Properties tabs).
 
-The JSON is validated before applying. If there are syntax errors or missing required fields, you'll see an error message.
+The JSON is validated before applying. If there are syntax errors or invalid field values, you'll see an error message.
 
 ## Schema
 
-The expected JSON format depends on the active tab.
+The pre-filled template depends on the active tab.
 
 ### Edit Properties tab
 
@@ -27,20 +26,20 @@ Full schema with filters and operations:
 ```json
 {
   "filenameFilter": "",
-  "frontmatterFilter": "status === 'draft'",
+  "frontmatterFilter": "",
   "contentFilter": "",
   "deleteProperties": [
     {
-      "key": "oldTag",
+      "key": "",
       "deleteMode": "property",
       "valuesToRemove": []
     }
   ],
   "setProperties": [
     {
-      "key": "status",
+      "key": "",
       "valueType": "string",
-      "value": "reviewed",
+      "value": "",
       "listMode": "replace",
       "transformExpression": ""
     }
@@ -54,7 +53,7 @@ Scope-only schema with filters:
 
 ```json
 {
-  "filenameFilter": "startsWith('2025-')",
+  "filenameFilter": "",
   "frontmatterFilter": "",
   "contentFilter": ""
 }
@@ -98,6 +97,5 @@ Each set property must use **either** `value` **or** `transformExpression`, neve
 
 ## Tips
 
-- Comments (`// ...`) in the JSON are stripped before parsing, so you can annotate your templates.
-- Use the **Show Schema** button inside the modal as a quick reference.
 - You can save JSON templates as text files and paste them whenever you need to repeat a batch operation.
+- Add or remove entries in the `deleteProperties` and `setProperties` arrays as needed — the pre-filled template includes one entry each as a starting point.

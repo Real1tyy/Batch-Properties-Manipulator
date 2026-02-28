@@ -10,7 +10,7 @@ All notable changes to Notes Manipulator will be documented here.
 
 ## 0.3.0 - 2026-02-28
 
-- **JSON form filler**: Fill the batch operation form by pasting a JSON object instead of using the AI assistant — no API key required. Click the **JSON** button in the modal header to open the JSON editor, toggle the schema reference for the expected format, paste your JSON, and click Fill Form. Adapts to the current tab: full schema in Edit Properties, scope-only schema in Delete Files / Order Properties. [Learn more →](./features/json-form-filler)
+- **JSON form filler**: Fill the batch operation form by pasting a JSON object — no API key required. Click the **JSON** button in the modal header, edit the pre-filled template, and click Fill Form. Adapts to the current tab: full schema in Edit Properties, filters-only in Delete Files / Order Properties. [Learn more →](./features/json-form-filler)
 
 - **Property transform expressions**: Compute a property's value from other frontmatter properties using a simple expression — no JavaScript function body needed. Available via the "Transform..." context menu item on any property in the analysis table, or as a "Transform" value type when adding new properties. The AI assistant can also generate transform expressions automatically. [Learn more →](./features/edit-properties#transform-expressions)
 
