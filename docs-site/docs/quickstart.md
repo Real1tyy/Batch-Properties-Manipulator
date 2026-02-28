@@ -4,7 +4,7 @@ sidebar_position: 3
 
 # Quick Start
 
-Get started with Batch Properties Manipulator in a few steps.
+Get started with Notes Manipulator in a few steps.
 
 ## Open the Modal
 

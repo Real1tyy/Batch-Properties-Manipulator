@@ -3,16 +3,16 @@ import type { Config } from "@docusaurus/types";
 import { themes as prismThemes } from "prism-react-renderer";
 
 const config: Config = {
-  title: "Batch Properties Manipulator",
+  title: "Notes Manipulator",
   tagline:
     "Bulk edit, delete, and transform frontmatter properties across your Obsidian vault.",
   favicon: "img/favicon.ico",
 
   url: "https://Real1tyy.github.io",
-  baseUrl: "/Batch-Properties-Manipulator/",
+  baseUrl: "/Notes-Manipulator/",
 
   organizationName: "Real1tyy",
-  projectName: "Batch-Properties-Manipulator",
+  projectName: "Notes-Manipulator",
 
   onBrokenLinks: "throw",
   onBrokenMarkdownLinks: "warn",
@@ -32,7 +32,7 @@ const config: Config = {
           routeBasePath: "/",
           sidebarPath: "./sidebars.ts",
           editUrl:
-            "https://github.com/Real1tyy/Batch-Properties-Manipulator/edit/main/docs-site/",
+            "https://github.com/Real1tyy/Notes-Manipulator/edit/main/docs-site/",
           showLastUpdateAuthor: true,
           showLastUpdateTime: true,
         },
@@ -62,7 +62,7 @@ const config: Config = {
       respectPrefersColorScheme: true,
     },
     navbar: {
-      title: "Batch Properties Manipulator",
+      title: "Notes Manipulator",
       items: [
         {
           type: "docSidebar",
@@ -71,7 +71,7 @@ const config: Config = {
           label: "Docs",
         },
         {
-          href: "https://github.com/Real1tyy/Batch-Properties-Manipulator",
+          href: "https://github.com/Real1tyy/Notes-Manipulator",
           label: "GitHub",
           position: "right",
         },
@@ -95,7 +95,7 @@ const config: Config = {
           items: [
             {
               label: "GitHub Issues",
-              href: "https://github.com/Real1tyy/Batch-Properties-Manipulator/issues",
+              href: "https://github.com/Real1tyy/Notes-Manipulator/issues",
             },
             {
               label: "YouTube",

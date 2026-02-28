@@ -20,7 +20,7 @@ Describe what you want in plain English, and the AI fills the batch operation fo
 
 ## Setup
 
-1. Open Settings → **Batch Properties Manipulator** → **AI Assistant**.
+1. Open Settings → **Notes Manipulator** → **AI Assistant**.
 2. Add at least one API key:
    - **Anthropic API key** — for Claude models. Select from Obsidian's SecretStorage, or click the manage button to create a new secret.
    - **OpenAI API key** — for GPT models. Same process.
@@ -50,7 +50,7 @@ The AI Assistant appears in all three tabs — **Edit Properties**, **Delete Fil
 
 If you don't use the AI features, you can hide the entire section:
 
-1. Open Settings → **Batch Properties Manipulator** → **AI**.
+1. Open Settings → **Notes Manipulator** → **AI**.
 2. Turn off **Enable AI Assistant**.
 
 The AI section will no longer appear in the batch operations modal.
@@ -82,7 +82,7 @@ Custom prompts let you define reusable context snippets that get prepended to yo
 
 ### Defining Custom Prompts
 
-1. Open Settings → **Batch Properties Manipulator** → **AI**.
+1. Open Settings → **Notes Manipulator** → **AI**.
 2. Scroll to the **Custom Prompts** section.
 3. Click **+ Add Prompt**.
 4. Enter a **Title** (short label shown as a chip) and **Content** (the context the AI should know).

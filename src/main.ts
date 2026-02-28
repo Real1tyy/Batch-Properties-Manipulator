@@ -6,11 +6,11 @@ import { SettingsStore } from "./core/settings-store";
 import { MinimizedBatchModalManager } from "./core/minimized-modal-manager";
 import { PLUGIN_ID } from "./constants";
 import { registerFolderContextMenu } from "./components/folder-context-menu";
-import { BatchPropertiesManipulatorSettingsTab } from "./settings/settings-tab";
+import { NotesManipulatorSettingsTab } from "./settings/settings-tab";
 import { BatchOperationModal } from "./components/modals/batch-operation-modal";
 import { HistoryModal } from "./components/modals/history-modal";
 
-export default class BatchPropertiesManipulatorPlugin extends Plugin {
+export default class NotesManipulatorPlugin extends Plugin {
   commandManager!: CommandManager;
   historyStore!: HistoryStore;
   settingsStore!: SettingsStore;
@@ -57,16 +57,12 @@ export default class BatchPropertiesManipulatorPlugin extends Plugin {
         ) => void;
       }
     ).registerHoverLinkSource(PLUGIN_ID, {
-      display: "Batch Properties Manipulator",
+      display: "Notes Manipulator",
       defaultMod: true,
     });
 
     this.addSettingTab(
-      new BatchPropertiesManipulatorSettingsTab(
-        this.app,
-        this,
-        this.settingsStore,
-      ),
+      new NotesManipulatorSettingsTab(this.app, this, this.settingsStore),
     );
 
     this.registerCommands();

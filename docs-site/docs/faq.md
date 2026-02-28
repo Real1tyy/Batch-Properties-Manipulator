@@ -8,11 +8,11 @@ sidebar_position: 9
 
 ### Does it work on mobile?
 
-Yes. The plugin has no desktop-only APIs and should work on mobile Obsidian. If you encounter issues, please [open an issue](https://github.com/Real1tyy/Batch-Properties-Manipulator/issues).
+Yes. The plugin has no desktop-only APIs and should work on mobile Obsidian. If you encounter issues, please [open an issue](https://github.com/Real1tyy/Notes-Manipulator/issues).
 
 ### Is it free?
 
-Yes. Batch Properties Manipulator is completely free and open source under the AGPL-3.0 license.
+Yes. Notes Manipulator is completely free and open source under the AGPL-3.0 license.
 
 ### Will it modify files I don't want it to?
 

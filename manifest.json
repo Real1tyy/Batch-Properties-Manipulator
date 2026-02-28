@@ -1,6 +1,6 @@
 {
-  "id": "batch-properties-manipulator",
-  "name": "Batch Properties Manipulator",
+  "id": "notes-manipulator",
+  "name": "Notes Manipulator",
   "version": "0.4.0",
   "minAppVersion": "1.4.16",
   "description": "Batch edit, delete, and transform frontmatter properties across folders or your entire vault.",

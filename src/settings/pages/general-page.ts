@@ -3,21 +3,19 @@ import {
   type SettingsSection,
 } from "@real1ty-obsidian-plugins";
 import { Setting } from "obsidian";
-import type { BatchPropertiesManipulatorSettingsSchema } from "../../types/settings";
-import type BatchPropertiesManipulatorPlugin from "../../main";
+import type { NotesManipulatorSettingsSchema } from "../../types/settings";
+import type NotesManipulatorPlugin from "../../main";
 
 export class GeneralSettingsPage implements SettingsSection {
   readonly id = "general";
   readonly label = "General";
 
-  private plugin: BatchPropertiesManipulatorPlugin;
-  private ui: SettingsUIBuilder<
-    typeof BatchPropertiesManipulatorSettingsSchema
-  >;
+  private plugin: NotesManipulatorPlugin;
+  private ui: SettingsUIBuilder<typeof NotesManipulatorSettingsSchema>;
 
   constructor(
-    plugin: BatchPropertiesManipulatorPlugin,
-    ui: SettingsUIBuilder<typeof BatchPropertiesManipulatorSettingsSchema>,
+    plugin: NotesManipulatorPlugin,
+    ui: SettingsUIBuilder<typeof NotesManipulatorSettingsSchema>,
   ) {
     this.plugin = plugin;
     this.ui = ui;

@@ -5,25 +5,25 @@ import {
 } from "@real1ty-obsidian-plugins";
 import { type App, PluginSettingTab } from "obsidian";
 import type { SettingsStore } from "../core/settings-store";
-import type { BatchPropertiesManipulatorSettingsSchema } from "../types/settings";
-import type BatchPropertiesManipulatorPlugin from "../main";
+import type { NotesManipulatorSettingsSchema } from "../types/settings";
+import type NotesManipulatorPlugin from "../main";
 import { AISettingsPage } from "./pages/ai-page";
 import { GeneralSettingsPage } from "./pages/general-page";
 import { StatisticsPage } from "./pages/statistics-page";
 
-export class BatchPropertiesManipulatorSettingsTab extends PluginSettingTab {
+export class NotesManipulatorSettingsTab extends PluginSettingTab {
   private navigation: SettingsNavigation;
 
   constructor(
     app: App,
-    plugin: BatchPropertiesManipulatorPlugin,
+    plugin: NotesManipulatorPlugin,
     settingsStore: SettingsStore,
   ) {
     super(app, plugin);
 
-    const ui = new SettingsUIBuilder<
-      typeof BatchPropertiesManipulatorSettingsSchema
-    >(settingsStore);
+    const ui = new SettingsUIBuilder<typeof NotesManipulatorSettingsSchema>(
+      settingsStore,
+    );
     const sections: SettingsSection[] = [
       new GeneralSettingsPage(plugin, ui),
       new AISettingsPage(plugin, ui),
@@ -36,11 +36,11 @@ export class BatchPropertiesManipulatorSettingsTab extends PluginSettingTab {
       footerLinks: [
         {
           text: "Documentation",
-          href: "https://real1tyy.github.io/Batch-Properties-Manipulator/",
+          href: "https://real1tyy.github.io/Notes-Manipulator/",
         },
         {
           text: "Changelog",
-          href: "https://real1tyy.github.io/Batch-Properties-Manipulator/changelog",
+          href: "https://real1tyy.github.io/Notes-Manipulator/changelog",
         },
         {
           text: "Support",

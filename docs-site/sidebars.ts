@@ -5,7 +5,7 @@ const sidebars: SidebarsConfig = {
     {
       type: "doc",
       id: "intro",
-      label: "Batch Properties Manipulator",
+      label: "Notes Manipulator",
     },
     "installation",
     "quickstart",

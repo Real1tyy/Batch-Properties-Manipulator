@@ -4,7 +4,7 @@ sidebar_position: 8
 
 # Configuration
 
-Access: Settings (`Ctrl/Cmd+,`) → **Batch Properties Manipulator**
+Access: Settings (`Ctrl/Cmd+,`) → **Notes Manipulator**
 
 Settings are split into two tabs, selectable via the navigation bar at the top. A **search bar** on the right side of the navigation bar lets you filter settings by name or description across all tabs — type at least two characters to start searching.
 
@@ -51,6 +51,6 @@ This gives you an at-a-glance view of all properties without opening the batch o
 ## Resetting Settings
 
 1. Close Obsidian
-2. Navigate to `<vault>/.obsidian/plugins/batch-properties-manipulator/`
+2. Navigate to `<vault>/.obsidian/plugins/notes-manipulator/`
 3. Delete or rename `data.json`
 4. Restart Obsidian

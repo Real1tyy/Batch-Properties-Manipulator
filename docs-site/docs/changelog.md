@@ -4,7 +4,7 @@ sidebar_position: 100
 
 # Changelog
 
-All notable changes to Batch Properties Manipulator will be documented here.
+All notable changes to Notes Manipulator will be documented here.
 
 ---
 

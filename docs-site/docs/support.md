@@ -4,11 +4,11 @@ sidebar_position: 10
 
 # Support
 
-If you find Batch Properties Manipulator useful, here are a few ways to show your support.
+If you find Notes Manipulator useful, here are a few ways to show your support.
 
 ## 🌟 Star on GitHub
 
-[Give the repo a star](https://github.com/Real1tyy/Batch-Properties-Manipulator) — it helps others discover the plugin and motivates further development.
+[Give the repo a star](https://github.com/Real1tyy/Notes-Manipulator) — it helps others discover the plugin and motivates further development.
 
 ## 📺 YouTube Channel
 
@@ -16,7 +16,7 @@ I create content about productivity, Obsidian, and digital workflows on my [YouT
 
 ## 🐛 Report Issues
 
-Found a bug or have a feature request? [Open an issue on GitHub](https://github.com/Real1tyy/Batch-Properties-Manipulator/issues). Clear bug reports with steps to reproduce are the most helpful contribution you can make.
+Found a bug or have a feature request? [Open an issue on GitHub](https://github.com/Real1tyy/Notes-Manipulator/issues). Clear bug reports with steps to reproduce are the most helpful contribution you can make.
 
 ## 💰 Financial Support
 

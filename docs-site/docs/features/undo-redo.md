@@ -44,8 +44,8 @@ A snapshot of the entire form is saved before each structural change:
 
 ### How to Use
 
-| Action | Keyboard                                                | Button          |
-| ------ | ------------------------------------------------------- | --------------- |
+| Action | Keyboard                                                | Button           |
+| ------ | ------------------------------------------------------- | ---------------- |
 | Undo   | `Ctrl+Z` (Windows/Linux) or `Cmd+Z` (macOS)             | ↩ in the header |
 | Redo   | `Ctrl+Shift+Z` (Windows/Linux) or `Cmd+Shift+Z` (macOS) | ↪ in the header |
 

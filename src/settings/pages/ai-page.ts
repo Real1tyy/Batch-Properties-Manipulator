@@ -4,22 +4,20 @@ import {
 } from "@real1ty-obsidian-plugins";
 import { SecretComponent, Setting } from "obsidian";
 import { AI_DEFAULTS } from "../../constants";
-import type { BatchPropertiesManipulatorSettingsSchema } from "../../types/settings";
+import type { NotesManipulatorSettingsSchema } from "../../types/settings";
 import type { CustomPrompt } from "../../types/settings";
-import type BatchPropertiesManipulatorPlugin from "../../main";
+import type NotesManipulatorPlugin from "../../main";
 
 export class AISettingsPage implements SettingsSection {
   readonly id = "ai";
   readonly label = "AI";
 
-  private plugin: BatchPropertiesManipulatorPlugin;
-  private ui: SettingsUIBuilder<
-    typeof BatchPropertiesManipulatorSettingsSchema
-  >;
+  private plugin: NotesManipulatorPlugin;
+  private ui: SettingsUIBuilder<typeof NotesManipulatorSettingsSchema>;
 
   constructor(
-    plugin: BatchPropertiesManipulatorPlugin,
-    ui: SettingsUIBuilder<typeof BatchPropertiesManipulatorSettingsSchema>,
+    plugin: NotesManipulatorPlugin,
+    ui: SettingsUIBuilder<typeof NotesManipulatorSettingsSchema>,
   ) {
     this.plugin = plugin;
     this.ui = ui;

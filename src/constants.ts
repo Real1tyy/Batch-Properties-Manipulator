@@ -1,11 +1,11 @@
 import type { ValueType } from "./types/operations";
 
-export const PLUGIN_ID = "batch-properties-manipulator";
+export const PLUGIN_ID = "notes-manipulator";
 
 export const COMMAND_IDS = {
-  UNDO: "batch-properties-manipulator:undo",
-  REDO: "batch-properties-manipulator:redo",
-  OPEN_HISTORY: "batch-properties-manipulator:open-history",
+  UNDO: "notes-manipulator:undo",
+  REDO: "notes-manipulator:redo",
+  OPEN_HISTORY: "notes-manipulator:open-history",
 } as const;
 
 export type AIProvider = "openai" | "anthropic";

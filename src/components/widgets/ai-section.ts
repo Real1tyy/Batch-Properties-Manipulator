@@ -90,7 +90,7 @@ export function renderAISection(options: AISectionOptions): void {
           modelInfo.provider === "anthropic" ? "Anthropic" : "OpenAI";
         body.createEl("p", {
           cls: "bpm-hint",
-          text: `Selected model: ${modelInfo.label}. Configure your ${providerName} API key in Settings → Batch Properties Manipulator → AI Assistant to enable this feature.`,
+          text: `Selected model: ${modelInfo.label}. Configure your ${providerName} API key in Settings → Notes Manipulator → AI Assistant to enable this feature.`,
         });
         return;
       }

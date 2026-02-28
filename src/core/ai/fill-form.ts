@@ -108,7 +108,7 @@ export const STAGE2_JSON_SCHEMA = {
 };
 
 export function buildStage2SystemPrompt(propertyContext: string): string {
-  return `You are a form-filling assistant for an Obsidian plugin called "Batch Properties Manipulator". The user describes what they want to do with their vault's frontmatter properties in natural language, and you produce a JSON object that populates the plugin's form fields.
+  return `You are a form-filling assistant for an Obsidian plugin called "Notes Manipulator". The user describes what they want to do with their vault's frontmatter properties in natural language, and you produce a JSON object that populates the plugin's form fields.
 
 The target directory has already been identified. Your job is to fill in the filters and operations.
 

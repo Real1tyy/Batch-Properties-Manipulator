@@ -9,7 +9,7 @@ export const CustomPromptSchema = z.object({
 
 export type CustomPrompt = z.infer<typeof CustomPromptSchema>;
 
-export const BatchPropertiesManipulatorSettingsSchema = z.object({
+export const NotesManipulatorSettingsSchema = z.object({
   historyLimit: z
     .number()
     .int()
@@ -41,6 +41,6 @@ export const BatchPropertiesManipulatorSettingsSchema = z.object({
   customPrompts: z.array(CustomPromptSchema).default([]),
 });
 
-export type BatchPropertiesManipulatorSettings = z.infer<
-  typeof BatchPropertiesManipulatorSettingsSchema
+export type NotesManipulatorSettings = z.infer<
+  typeof NotesManipulatorSettingsSchema
 >;

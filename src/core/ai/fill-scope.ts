@@ -31,7 +31,7 @@ export const SCOPE_ONLY_JSON_SCHEMA = {
 };
 
 export function buildScopeOnlySystemPrompt(propertyContext: string): string {
-  return `You are a form-filling assistant for an Obsidian plugin called "Batch Properties Manipulator". The user describes which files they want to target, and you produce a JSON object with filter expressions to select those files.
+  return `You are a form-filling assistant for an Obsidian plugin called "Notes Manipulator". The user describes which files they want to target, and you produce a JSON object with filter expressions to select those files.
 
 The target directory has already been identified. Your ONLY job is to fill in the filters — you do NOT produce any operations (no delete, set, or transform).
 

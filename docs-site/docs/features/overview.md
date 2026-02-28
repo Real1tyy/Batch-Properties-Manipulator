@@ -4,7 +4,7 @@ sidebar_position: 1
 
 # Features Overview
 
-Batch Properties Manipulator provides tools for bulk frontmatter editing, file deletion, and property analysis across your Obsidian vault. This page serves as an index — click any feature to see its full documentation.
+Notes Manipulator provides tools for bulk frontmatter editing, file deletion, and property analysis across your Obsidian vault. This page serves as an index — click any feature to see its full documentation.
 
 ---
 
