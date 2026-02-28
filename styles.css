@@ -1115,3 +1115,31 @@
 	word-break: break-word;
 	line-height: 1.5;
 }
+
+/* JSON Fill modal */
+.bpm-json-modal {
+	display: flex;
+	flex-direction: column;
+	gap: 12px;
+}
+
+.bpm-json-textarea {
+	width: 100%;
+	min-height: 200px;
+	font-family: var(--font-monospace);
+	font-size: 13px;
+	padding: 8px;
+	border: 1px solid var(--background-modifier-border);
+	border-radius: 4px;
+	background: var(--background-primary);
+	color: var(--text-normal);
+	resize: vertical;
+	tab-size: 2;
+}
+
+.bpm-json-status {
+	font-size: 12px;
+	padding: 4px 8px;
+	border-radius: 4px;
+	color: var(--text-error);
+}

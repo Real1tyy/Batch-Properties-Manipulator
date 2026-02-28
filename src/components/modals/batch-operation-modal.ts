@@ -25,7 +25,7 @@ import {
 import type { AnalysisResult } from "../../core/property-analyzer";
 import { buildDeleteCommands } from "../../core/file-deleter";
 import { MinimizedBatchModalManager } from "../../core/minimized-modal-manager";
-import type { AIFormFillerResult, AIScopeResult } from "../../core/ai";
+import type { FormFillerResult, ScopeResult } from "../../core/ai";
 import { VALUE_TYPE_CONFIG } from "../../core/value-type-config";
 import { DiffModal } from "./diff-modal";
 import { SetPropertyModal } from "./set-property-modal";
@@ -42,6 +42,7 @@ import { renderAnalysisPanel } from "../widgets/analysis-panel";
 import type { AnalysisPanelRefs } from "../widgets/analysis-panel";
 import { renderEditPropertiesSection } from "../widgets/edit-properties-section";
 import { TransformPropertyModal } from "./transform-property-modal";
+import { JSONFillModal } from "./json-fill-modal";
 import {
   renderDeleteFilesSection,
   renderDeleteFilesActions,
@@ -163,6 +164,29 @@ export class BatchOperationModal extends Modal {
     header.createEl("h2", { text: "Batch Operations" });
 
     const controls = header.createDiv({ cls: "bpm-modal-header-controls" });
+
+    const jsonBtn = controls.createEl("button", {
+      text: "JSON",
+      cls: "bpm-btn",
+      attr: { title: "Fill form from JSON" },
+    });
+    jsonBtn.addEventListener("click", () => {
+      new JSONFillModal(
+        this.app,
+        this.mode,
+        this.folderPath,
+        this.includeSubfolders,
+        (result, isScopeOnly) => {
+          this.pushSnapshot();
+          if (isScopeOnly) {
+            this.applyScopeResult(result as ScopeResult);
+          } else {
+            this.applyFormResult(result as FormFillerResult);
+          }
+          void this.runAnalysis();
+        },
+      ).open();
+    });
 
     this.undoBtnEl = controls.createEl("button", {
       text: "↩",
@@ -299,9 +323,9 @@ export class BatchOperationModal extends Modal {
       onResult: (result, isScopeOnly) => {
         this.pushSnapshot();
         if (isScopeOnly) {
-          this.applyScopeResult(result as AIScopeResult);
+          this.applyScopeResult(result as ScopeResult);
         } else {
-          this.applyAIResult(result as AIFormFillerResult);
+          this.applyFormResult(result as FormFillerResult);
         }
         void this.runAnalysis();
       },
@@ -568,7 +592,7 @@ export class BatchOperationModal extends Modal {
 
   // ── AI Result Handlers ──────────────────────────────────────────────
 
-  private applyScopeResult(result: AIScopeResult): void {
+  private applyScopeResult(result: ScopeResult): void {
     this.folderPath = result.folderPath;
     this.includeSubfolders = result.includeSubfolders;
     this.filter = {
@@ -585,7 +609,7 @@ export class BatchOperationModal extends Modal {
     this.render();
   }
 
-  private applyAIResult(result: AIFormFillerResult): void {
+  private applyFormResult(result: FormFillerResult): void {
     this.folderPath = result.folderPath;
     this.includeSubfolders = result.includeSubfolders;
     this.filter = {

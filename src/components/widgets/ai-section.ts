@@ -2,8 +2,8 @@ import { Platform } from "obsidian";
 import type { App } from "obsidian";
 import type { SettingsStore } from "../../core/settings-store";
 import type {
-  AIFormFillerResult,
-  AIScopeResult,
+  FormFillerResult,
+  ScopeResult,
   AIFillProgress,
 } from "../../core/ai";
 import {
@@ -28,7 +28,7 @@ export interface AISectionOptions {
   onPromptTextChange: (text: string) => void;
   onSelectedPromptsChange: () => void;
   onResult: (
-    result: AIFormFillerResult | AIScopeResult,
+    result: FormFillerResult | ScopeResult,
     isScopeOnly: boolean,
   ) => void;
   debouncedSnapshot: () => void;

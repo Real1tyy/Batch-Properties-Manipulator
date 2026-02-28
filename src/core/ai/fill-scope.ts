@@ -1,7 +1,8 @@
 import { callAIWithErrorWrapping } from "./client";
 import { resolveDirectoryAndAnalyze } from "./resolve-directory";
 import { AIFormFillerError } from "./types";
-import type { AIFillOptions, AIScopeResult } from "./types";
+import type { AIFillOptions } from "./types";
+import { ScopeResultSchema } from "./types";
 
 // ---------------------------------------------------------------------------
 // Scope-only: Filters without operations (for Delete Files / Order Properties)
@@ -96,9 +97,7 @@ Response:
 // Public API
 // ---------------------------------------------------------------------------
 
-export async function fillScopeWithAI(
-  options: AIFillOptions,
-): Promise<AIScopeResult> {
+export async function fillScopeWithAI(options: AIFillOptions) {
   if (!options.userPrompt.trim()) {
     throw new AIFormFillerError(
       "Please enter a description of which files to target.",
@@ -121,20 +120,26 @@ export async function fillScopeWithAI(
     "Filters",
   );
 
+  let json: Record<string, unknown>;
   try {
-    const filters = JSON.parse(content) as {
-      filenameFilter: string;
-      frontmatterFilter: string;
-      contentFilter: string;
-    };
-    return {
-      folderPath: directory.folderPath,
-      includeSubfolders: directory.includeSubfolders,
-      ...filters,
-    };
+    json = JSON.parse(content) as Record<string, unknown>;
   } catch {
     throw new AIFormFillerError(
       "Failed to parse AI response. Please try again.",
     );
   }
+
+  const result = ScopeResultSchema.safeParse({
+    folderPath: directory.folderPath,
+    includeSubfolders: directory.includeSubfolders,
+    ...json,
+  });
+
+  if (!result.success) {
+    throw new AIFormFillerError(
+      `Invalid AI response: ${result.error.issues[0]?.message ?? "unknown error"}`,
+    );
+  }
+
+  return result.data;
 }

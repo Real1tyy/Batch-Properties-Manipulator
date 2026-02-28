@@ -24,6 +24,7 @@ const sidebars: SidebarsConfig = {
         "features/undo-redo",
         "features/history",
         "features/minimized-modal",
+        "features/json-form-filler",
         "features/ai-assistant",
       ],
     },

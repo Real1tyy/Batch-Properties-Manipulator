@@ -47,18 +47,18 @@ export class GeneralSettingsPage implements SettingsSection {
     this.ui.addSlider(containerEl, {
       key: "propertyConcurrency",
       name: "Property edit concurrency",
-      desc: "Number of files to process in parallel during property edits (1–20)",
+      desc: "Number of files to process in parallel during property edits (1–50)",
       min: 1,
-      max: 20,
+      max: 50,
       step: 1,
     });
 
     this.ui.addSlider(containerEl, {
       key: "deletionConcurrency",
       name: "File deletion concurrency",
-      desc: "Number of files to delete in parallel (1–20)",
+      desc: "Number of files to delete in parallel (1–50)",
       min: 1,
-      max: 20,
+      max: 50,
       step: 1,
     });
   }

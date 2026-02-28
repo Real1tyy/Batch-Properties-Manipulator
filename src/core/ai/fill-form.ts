@@ -1,7 +1,8 @@
 import { callAIWithErrorWrapping } from "./client";
 import { resolveDirectoryAndAnalyze } from "./resolve-directory";
 import { AIFormFillerError } from "./types";
-import type { AIFillOptions, AIFormFillerResult } from "./types";
+import type { AIFillOptions } from "./types";
+import { FormFillerResultSchema } from "./types";
 
 // ---------------------------------------------------------------------------
 // Stage 2: Filters + Operations — prompt + schema
@@ -382,9 +383,7 @@ Note: \`status\` uses a literal \`value\` (static), while \`itemCount\` uses \`t
 // Public API
 // ---------------------------------------------------------------------------
 
-export async function fillFormWithAI(
-  options: AIFillOptions,
-): Promise<AIFormFillerResult> {
+export async function fillFormWithAI(options: AIFillOptions) {
   if (!options.userPrompt.trim()) {
     throw new AIFormFillerError(
       "Please enter a description of what you want to do.",
@@ -410,19 +409,26 @@ export async function fillFormWithAI(
     "Operations",
   );
 
+  let json: Record<string, unknown>;
   try {
-    const parsed = JSON.parse(content) as Omit<
-      AIFormFillerResult,
-      "folderPath" | "includeSubfolders"
-    >;
-    return {
-      folderPath: directory.folderPath,
-      includeSubfolders: directory.includeSubfolders,
-      ...parsed,
-    };
+    json = JSON.parse(content) as Record<string, unknown>;
   } catch {
     throw new AIFormFillerError(
       "Failed to parse AI response. Please try again.",
     );
   }
+
+  const result = FormFillerResultSchema.safeParse({
+    folderPath: directory.folderPath,
+    includeSubfolders: directory.includeSubfolders,
+    ...json,
+  });
+
+  if (!result.success) {
+    throw new AIFormFillerError(
+      `Invalid AI response: ${result.error.issues[0]?.message ?? "unknown error"}`,
+    );
+  }
+
+  return result.data;
 }

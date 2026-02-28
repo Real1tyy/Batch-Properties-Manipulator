@@ -1,37 +1,50 @@
-export interface AIFormFillerResult {
-  folderPath: string;
-  includeSubfolders: boolean;
-  filenameFilter: string;
-  frontmatterFilter: string;
-  contentFilter: string;
-  deleteProperties: Array<{
-    key: string;
-    deleteMode: "property" | "values";
-    valuesToRemove: string[];
-  }>;
-  setProperties: Array<{
-    key: string;
-    valueType:
-      | "string"
-      | "number"
-      | "boolean"
-      | "list"
-      | "date"
-      | "datetime"
-      | "object";
-    value: string;
-    listMode: "replace" | "append";
-    transformExpression: string;
-  }>;
-}
+import { z } from "zod";
+import type { App } from "obsidian";
+import type { AIProvider } from "../../constants";
 
-export interface AIScopeResult {
-  folderPath: string;
-  includeSubfolders: boolean;
-  filenameFilter: string;
-  frontmatterFilter: string;
-  contentFilter: string;
-}
+// ── Zod Schemas ──────────────────────────────────────────────────────────
+
+export const ScopeResultSchema = z.object({
+  folderPath: z.string(),
+  includeSubfolders: z.boolean(),
+  filenameFilter: z.string(),
+  frontmatterFilter: z.string(),
+  contentFilter: z.string(),
+});
+
+export const FormFillerResultSchema = ScopeResultSchema.extend({
+  deleteProperties: z.array(
+    z.object({
+      key: z.string(),
+      deleteMode: z.enum(["property", "values"]),
+      valuesToRemove: z.array(z.string()),
+    }),
+  ),
+  setProperties: z.array(
+    z.object({
+      key: z.string(),
+      valueType: z.enum([
+        "string",
+        "number",
+        "boolean",
+        "list",
+        "date",
+        "datetime",
+        "object",
+      ]),
+      value: z.string(),
+      listMode: z.enum(["replace", "append"]),
+      transformExpression: z.string(),
+    }),
+  ),
+});
+
+// ── Inferred Types ───────────────────────────────────────────────────────
+
+export type FormFillerResult = z.infer<typeof FormFillerResultSchema>;
+export type ScopeResult = z.infer<typeof ScopeResultSchema>;
+
+// ── Other Types ──────────────────────────────────────────────────────────
 
 export interface AIFillProgress {
   stage: "directory" | "analysis" | "operations";
@@ -64,6 +77,3 @@ export interface AIFillOptions {
   onProgress?: (progress: AIFillProgress) => void;
   customPrompts?: Array<{ title: string; content: string }>;
 }
-
-import type { App } from "obsidian";
-import type { AIProvider } from "../../constants";

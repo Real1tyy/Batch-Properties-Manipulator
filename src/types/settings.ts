@@ -20,13 +20,13 @@ export const NotesManipulatorSettingsSchema = z.object({
     .number()
     .int()
     .min(1)
-    .max(20)
+    .max(50)
     .default(SETTINGS_DEFAULTS.PROPERTY_CONCURRENCY),
   deletionConcurrency: z
     .number()
     .int()
     .min(1)
-    .max(20)
+    .max(50)
     .default(SETTINGS_DEFAULTS.DELETION_CONCURRENCY),
   fileListPageSize: z
     .number()
