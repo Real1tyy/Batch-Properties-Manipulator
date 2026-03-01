@@ -1143,3 +1143,86 @@
 	border-radius: 4px;
 	color: var(--text-error);
 }
+
+/* Preset list */
+
+.bpm-preset-list {
+	display: flex;
+	flex-direction: column;
+	gap: 4px;
+}
+
+.bpm-preset-row {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	padding: 8px 12px;
+	border: 1px solid var(--background-modifier-border);
+	border-radius: 6px;
+	background: var(--background-secondary);
+}
+
+.bpm-preset-row:hover {
+	background: var(--background-secondary-alt);
+}
+
+.bpm-preset-name {
+	flex: 1;
+	min-width: 0;
+	font-size: 14px;
+	font-weight: 600;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.bpm-preset-name-editing {
+	display: flex;
+}
+
+.bpm-preset-rename-input {
+	width: 100%;
+	font-size: 14px;
+	font-weight: 600;
+	padding: 2px 6px;
+	border: 1px solid var(--interactive-accent);
+	border-radius: 4px;
+	background: var(--background-primary);
+	color: var(--text-normal);
+	outline: none;
+}
+
+.bpm-preset-date {
+	flex-shrink: 0;
+	font-size: 12px;
+	color: var(--text-muted);
+}
+
+.bpm-preset-actions {
+	display: flex;
+	gap: 4px;
+	flex-shrink: 0;
+}
+
+.bpm-preset-action-btn {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	width: 28px;
+	height: 28px;
+	padding: 0;
+	border: none;
+	border-radius: 4px;
+	background: transparent;
+	color: var(--text-muted);
+	cursor: pointer;
+}
+
+.bpm-preset-action-btn:hover {
+	background: var(--background-modifier-hover);
+	color: var(--text-normal);
+}
+
+.bpm-preset-action-btn-danger:hover {
+	color: var(--text-error);
+}

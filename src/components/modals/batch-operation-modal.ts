@@ -592,12 +592,12 @@ export class BatchOperationModal extends Modal {
 
   private openLoadPresetModal(): void {
     const presets = this.getPresetsForCurrentMode();
-    new LoadPresetModal(
-      this.app,
-      presets,
-      (preset) => this.loadPreset(preset),
-      (presetId) => void this.deletePreset(presetId),
-    ).open();
+    new LoadPresetModal(this.app, presets, {
+      onLoad: (preset) => this.loadPreset(preset),
+      onRename: (presetId, newName) =>
+        void this.renamePreset(presetId, newName),
+      onDelete: (presetId) => void this.deletePreset(presetId),
+    }).open();
   }
 
   private async savePreset(
@@ -671,6 +671,15 @@ export class BatchOperationModal extends Modal {
 
     this.render();
     void this.runAnalysis();
+  }
+
+  private async renamePreset(presetId: string, newName: string): Promise<void> {
+    const key = this.getPresetsKey();
+    const currentPresets = this.getPresetsForCurrentMode();
+    const updatedPresets = currentPresets.map((p) =>
+      p.id === presetId ? { ...p, name: newName } : p,
+    );
+    await this.settingsStore.updateProperty(key, updatedPresets);
   }
 
   private async deletePreset(presetId: string): Promise<void> {

@@ -1,22 +1,25 @@
-import { Modal, Notice } from "obsidian";
+import { Modal, Notice, setIcon } from "obsidian";
 import type { App } from "obsidian";
 import type { BatchPreset } from "../../types/settings";
 
+interface LoadPresetCallbacks {
+  onLoad: (preset: BatchPreset) => void;
+  onRename: (presetId: string, newName: string) => void;
+  onDelete: (presetId: string) => void;
+}
+
 export class LoadPresetModal extends Modal {
   private presets: BatchPreset[];
-  private onLoad: (preset: BatchPreset) => void;
-  private onDelete: (presetId: string) => void;
+  private callbacks: LoadPresetCallbacks;
 
   constructor(
     app: App,
     presets: BatchPreset[],
-    onLoad: (preset: BatchPreset) => void,
-    onDelete: (presetId: string) => void,
+    callbacks: LoadPresetCallbacks,
   ) {
     super(app);
     this.presets = presets;
-    this.onLoad = onLoad;
-    this.onDelete = onDelete;
+    this.callbacks = callbacks;
   }
 
   onOpen(): void {
@@ -37,40 +40,97 @@ export class LoadPresetModal extends Modal {
     const listEl = contentEl.createDiv({ cls: "bpm-preset-list" });
 
     for (const preset of this.presets) {
-      const row = listEl.createDiv({ cls: "bpm-preset-row" });
-
-      const infoEl = row.createDiv({ cls: "bpm-preset-info" });
-      infoEl.createEl("span", { text: preset.name, cls: "bpm-preset-name" });
-
-      const date = new Date(preset.createdAt);
-      infoEl.createEl("span", {
-        text: date.toLocaleDateString(),
-        cls: "bpm-preset-date",
-      });
-
-      const actionsEl = row.createDiv({ cls: "bpm-preset-actions" });
-
-      const loadBtn = actionsEl.createEl("button", {
-        text: "Load",
-        cls: "bpm-btn bpm-btn-cta",
-      });
-      loadBtn.addEventListener("click", () => {
-        this.onLoad(preset);
-        this.close();
-      });
-
-      const deleteBtn = actionsEl.createEl("button", {
-        text: "✕",
-        cls: "bpm-btn bpm-btn-icon",
-        attr: { title: "Delete preset" },
-      });
-      deleteBtn.addEventListener("click", () => {
-        this.onDelete(preset.id);
-        this.presets = this.presets.filter((p) => p.id !== preset.id);
-        this.onOpen();
-        new Notice(`Deleted preset "${preset.name}"`);
-      });
+      this.renderPresetRow(listEl, preset);
     }
+  }
+
+  private renderPresetRow(listEl: HTMLElement, preset: BatchPreset): void {
+    const row = listEl.createDiv({ cls: "bpm-preset-row" });
+
+    const nameEl = row.createEl("span", {
+      text: preset.name,
+      cls: "bpm-preset-name",
+    });
+
+    const date = new Date(preset.createdAt);
+    row.createEl("span", {
+      text: date.toLocaleDateString(),
+      cls: "bpm-preset-date",
+    });
+
+    const actionsEl = row.createDiv({ cls: "bpm-preset-actions" });
+
+    const loadBtn = actionsEl.createEl("button", {
+      cls: "bpm-preset-action-btn",
+      attr: { "aria-label": "Load preset" },
+    });
+    setIcon(loadBtn, "download");
+    loadBtn.addEventListener("click", () => {
+      this.callbacks.onLoad(preset);
+      this.close();
+    });
+
+    const renameBtn = actionsEl.createEl("button", {
+      cls: "bpm-preset-action-btn",
+      attr: { "aria-label": "Rename preset" },
+    });
+    setIcon(renameBtn, "pencil");
+    renameBtn.addEventListener("click", () => {
+      this.startInlineRename(row, nameEl, preset);
+    });
+
+    const deleteBtn = actionsEl.createEl("button", {
+      cls: "bpm-preset-action-btn bpm-preset-action-btn-danger",
+      attr: { "aria-label": "Delete preset" },
+    });
+    setIcon(deleteBtn, "trash-2");
+    deleteBtn.addEventListener("click", () => {
+      this.callbacks.onDelete(preset.id);
+      this.presets = this.presets.filter((p) => p.id !== preset.id);
+      this.onOpen();
+      new Notice(`Deleted preset "${preset.name}"`);
+    });
+  }
+
+  private startInlineRename(
+    row: HTMLElement,
+    nameEl: HTMLElement,
+    preset: BatchPreset,
+  ): void {
+    const currentName = preset.name;
+    nameEl.empty();
+    nameEl.addClass("bpm-preset-name-editing");
+
+    const input = nameEl.createEl("input", {
+      type: "text",
+      value: currentName,
+      cls: "bpm-preset-rename-input",
+    });
+
+    const commitRename = (): void => {
+      const newName = input.value.trim();
+      if (newName && newName !== currentName) {
+        preset.name = newName;
+        this.callbacks.onRename(preset.id, newName);
+        new Notice(`Renamed preset to "${newName}"`);
+      }
+      nameEl.removeClass("bpm-preset-name-editing");
+      this.onOpen();
+    };
+
+    input.addEventListener("blur", commitRename);
+    input.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") {
+        e.preventDefault();
+        input.blur();
+      } else if (e.key === "Escape") {
+        input.removeEventListener("blur", commitRename);
+        this.onOpen();
+      }
+    });
+
+    input.focus();
+    input.select();
   }
 
   onClose(): void {
