@@ -43,6 +43,8 @@ import type { AnalysisPanelRefs } from "../widgets/analysis-panel";
 import { renderEditPropertiesSection } from "../widgets/edit-properties-section";
 import { TransformPropertyModal } from "./transform-property-modal";
 import { JSONFillModal } from "./json-fill-modal";
+import { SavePresetModal } from "./save-preset-modal";
+import { LoadPresetModal } from "./load-preset-modal";
 import {
   renderDeleteFilesSection,
   renderDeleteFilesActions,
@@ -52,6 +54,10 @@ import {
   renderOrderActions,
 } from "../widgets/ordering-section";
 import { renderAISection } from "../widgets/ai-section";
+import type {
+  BatchPreset,
+  NotesManipulatorSettings,
+} from "../../types/settings";
 
 export class BatchOperationModal extends Modal {
   private folderPath: string;
@@ -164,6 +170,20 @@ export class BatchOperationModal extends Modal {
     header.createEl("h2", { text: "Batch Operations" });
 
     const controls = header.createDiv({ cls: "bpm-modal-header-controls" });
+
+    const saveBtn = controls.createEl("button", {
+      text: "Save",
+      cls: "bpm-btn",
+      attr: { title: "Save current form as a preset" },
+    });
+    saveBtn.addEventListener("click", () => this.openSavePresetModal());
+
+    const loadBtn = controls.createEl("button", {
+      text: "Load",
+      cls: "bpm-btn",
+      attr: { title: "Load a saved preset" },
+    });
+    loadBtn.addEventListener("click", () => this.openLoadPresetModal());
 
     const jsonBtn = controls.createEl("button", {
       text: "JSON",
@@ -541,6 +561,123 @@ export class BatchOperationModal extends Modal {
     }
 
     this.setPairs = state.setPairs.map((sp) => structuredClone(sp));
+  }
+
+  // ── Presets ─────────────────────────────────────────────────────────
+
+  private getPresetsKey(): keyof Pick<
+    NotesManipulatorSettings,
+    "editPropertiesPresets" | "deleteFilesPresets" | "orderPropertiesPresets"
+  > {
+    switch (this.mode) {
+      case "properties":
+        return "editPropertiesPresets";
+      case "deleteFiles":
+        return "deleteFilesPresets";
+      case "orderProperties":
+        return "orderPropertiesPresets";
+    }
+  }
+
+  private getPresetsForCurrentMode(): BatchPreset[] {
+    return this.settingsStore.currentSettings[this.getPresetsKey()];
+  }
+
+  private openSavePresetModal(): void {
+    const existingPresets = this.getPresetsForCurrentMode();
+    new SavePresetModal(this.app, existingPresets, (name, overridePresetId) => {
+      void this.savePreset(name, overridePresetId);
+    }).open();
+  }
+
+  private openLoadPresetModal(): void {
+    const presets = this.getPresetsForCurrentMode();
+    new LoadPresetModal(
+      this.app,
+      presets,
+      (preset) => this.loadPreset(preset),
+      (presetId) => void this.deletePreset(presetId),
+    ).open();
+  }
+
+  private async savePreset(
+    name: string,
+    overridePresetId: string | null,
+  ): Promise<void> {
+    const key = this.getPresetsKey();
+    const state = this.extractState();
+    const now = Date.now();
+
+    const preset: BatchPreset = {
+      id: overridePresetId ?? crypto.randomUUID(),
+      name,
+      mode: this.mode,
+      folderPath: state.folderPath,
+      includeSubfolders: state.includeSubfolders,
+      filter: { ...state.filter },
+      propertyActions: state.propertyActions,
+      setPairs: state.setPairs,
+      propertyOrder:
+        this.mode === "orderProperties" ? [...this.propertyOrder] : undefined,
+      createdAt: now,
+      updatedAt: overridePresetId ? now : undefined,
+    };
+
+    const currentPresets = this.getPresetsForCurrentMode();
+
+    let updatedPresets: BatchPreset[];
+    if (overridePresetId) {
+      updatedPresets = currentPresets.map((p) =>
+        p.id === overridePresetId
+          ? { ...preset, createdAt: p.createdAt, updatedAt: now }
+          : p,
+      );
+    } else {
+      updatedPresets = [...currentPresets, preset];
+    }
+
+    await this.settingsStore.updateProperty(key, updatedPresets);
+    new Notice(`Preset "${name}" saved`);
+  }
+
+  private loadPreset(preset: BatchPreset): void {
+    this.pushSnapshot();
+
+    this.folderPath = preset.folderPath;
+    this.includeSubfolders = preset.includeSubfolders;
+    this.filter = { ...preset.filter };
+
+    this.propertyActions.clear();
+    if (preset.propertyActions) {
+      for (const entry of preset.propertyActions as Array<{
+        key: string;
+        action: PropertyAction;
+      }>) {
+        this.propertyActions.set(entry.key, structuredClone(entry.action));
+      }
+    }
+
+    this.setPairs = preset.setPairs
+      ? (preset.setPairs as SetPairState[]).map((sp) => structuredClone(sp))
+      : [createDefaultSetPair()];
+
+    if (preset.propertyOrder) {
+      this.propertyOrder = [...preset.propertyOrder];
+    }
+
+    this.analysisResult = null;
+    this.matchedFiles = [];
+    this.orderFiles = [];
+
+    this.render();
+    void this.runAnalysis();
+  }
+
+  private async deletePreset(presetId: string): Promise<void> {
+    const key = this.getPresetsKey();
+    const currentPresets = this.getPresetsForCurrentMode();
+    const updatedPresets = currentPresets.filter((p) => p.id !== presetId);
+    await this.settingsStore.updateProperty(key, updatedPresets);
   }
 
   // ── Undo / Redo ─────────────────────────────────────────────────────

@@ -10,6 +10,8 @@ All notable changes to Notes Manipulator will be documented here.
 
 ## 0.3.0 - 2026-02-28
 
+- **Presets**: Save and load form configurations as named presets. Click **Save** in the header to persist the current scope, filters, and operations, then **Load** to restore them later. Presets are scoped per mode (Edit Properties, Delete Files, Order Properties) and can be overridden or deleted. [Learn more →](./features/presets)
+
 - **JSON form filler**: Fill the batch operation form by pasting a JSON object — no API key required. Click the **JSON** button in the modal header, edit the pre-filled template, and click Fill Form. Adapts to the current tab: full schema in Edit Properties, filters-only in Delete Files / Order Properties. [Learn more →](./features/json-form-filler)
 
 - **Property transform expressions**: Compute a property's value from other frontmatter properties using a simple expression — no JavaScript function body needed. Available via the "Transform..." context menu item on any property in the analysis table, or as a "Transform" value type when adding new properties. The AI assistant can also generate transform expressions automatically. [Learn more →](./features/edit-properties#transform-expressions)

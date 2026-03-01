@@ -9,6 +9,33 @@ export const CustomPromptSchema = z.object({
 
 export type CustomPrompt = z.infer<typeof CustomPromptSchema>;
 
+export const BatchPresetSchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  mode: z.enum(["properties", "deleteFiles", "orderProperties"]),
+  folderPath: z.string(),
+  includeSubfolders: z.boolean(),
+  filter: z.object({
+    filenameJs: z.string(),
+    frontmatterJs: z.string(),
+    contentJs: z.string(),
+  }),
+  propertyActions: z
+    .array(
+      z.object({
+        key: z.string(),
+        action: z.unknown(),
+      }),
+    )
+    .optional(),
+  setPairs: z.array(z.unknown()).optional(),
+  propertyOrder: z.array(z.string()).optional(),
+  createdAt: z.number(),
+  updatedAt: z.number().optional(),
+});
+
+export type BatchPreset = z.infer<typeof BatchPresetSchema>;
+
 export const NotesManipulatorSettingsSchema = z.object({
   historyLimit: z
     .number()
@@ -39,6 +66,9 @@ export const NotesManipulatorSettingsSchema = z.object({
   anthropicApiKeySecretName: z.string().default(""),
   aiModel: z.string().default(SETTINGS_DEFAULTS.DEFAULT_MODEL),
   customPrompts: z.array(CustomPromptSchema).default([]),
+  editPropertiesPresets: z.array(BatchPresetSchema).default([]),
+  deleteFilesPresets: z.array(BatchPresetSchema).default([]),
+  orderPropertiesPresets: z.array(BatchPresetSchema).default([]),
 });
 
 export type NotesManipulatorSettings = z.infer<
