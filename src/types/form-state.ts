@@ -1,13 +1,18 @@
+import { z } from "zod";
 import type { FileFilter } from "./filter";
-import type {
-  PropertyAction,
-  PropertySetAction,
-  ValueFields,
+import {
+  type PropertyAction,
+  type PropertySetAction,
+  ValueFieldsSchema,
 } from "./operations";
 
 export type ModalMode = "properties" | "deleteFiles" | "orderProperties";
 
-export type SetPairState = ValueFields & { key: string };
+export const SetPairStateSchema = ValueFieldsSchema.extend({
+  key: z.string(),
+});
+
+export type SetPairState = z.infer<typeof SetPairStateSchema>;
 
 export function createDefaultSetPair(): SetPairState {
   return {

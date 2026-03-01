@@ -1,6 +1,11 @@
 import { z } from "zod";
 import type { App } from "obsidian";
 import type { AIProvider } from "../../constants";
+import {
+  DeleteModeSchema,
+  ListModeSchema,
+  ValueTypeSchema,
+} from "../../types/operations";
 
 // ── Zod Schemas ──────────────────────────────────────────────────────────
 
@@ -16,24 +21,16 @@ export const FormFillerResultSchema = ScopeResultSchema.extend({
   deleteProperties: z.array(
     z.object({
       key: z.string(),
-      deleteMode: z.enum(["property", "values"]),
+      deleteMode: DeleteModeSchema,
       valuesToRemove: z.array(z.string()),
     }),
   ),
   setProperties: z.array(
     z.object({
       key: z.string(),
-      valueType: z.enum([
-        "string",
-        "number",
-        "boolean",
-        "list",
-        "date",
-        "datetime",
-        "object",
-      ]),
+      valueType: ValueTypeSchema.exclude(["transform"]),
       value: z.string(),
-      listMode: z.enum(["replace", "append"]),
+      listMode: ListModeSchema,
       transformExpression: z.string(),
     }),
   ),

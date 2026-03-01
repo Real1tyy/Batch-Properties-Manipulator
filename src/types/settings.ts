@@ -1,5 +1,8 @@
 import { z } from "zod";
 import { SETTINGS_DEFAULTS } from "../constants";
+import { FileFilterSchema } from "./filter";
+import { PropertyActionSchema } from "./operations";
+import { SetPairStateSchema } from "./form-state";
 
 export const CustomPromptSchema = z.object({
   id: z.string(),
@@ -15,20 +18,16 @@ export const BatchPresetSchema = z.object({
   mode: z.enum(["properties", "deleteFiles", "orderProperties"]),
   folderPath: z.string(),
   includeSubfolders: z.boolean(),
-  filter: z.object({
-    filenameJs: z.string(),
-    frontmatterJs: z.string(),
-    contentJs: z.string(),
-  }),
+  filter: FileFilterSchema,
   propertyActions: z
     .array(
       z.object({
         key: z.string(),
-        action: z.unknown(),
+        action: PropertyActionSchema,
       }),
     )
     .optional(),
-  setPairs: z.array(z.unknown()).optional(),
+  setPairs: z.array(SetPairStateSchema).optional(),
   propertyOrder: z.array(z.string()).optional(),
   createdAt: z.number(),
   updatedAt: z.number().optional(),

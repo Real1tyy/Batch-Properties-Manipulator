@@ -1,17 +1,23 @@
 import type { FrontmatterDiff } from "@real1ty-obsidian-plugins";
 import type { MacroCommand } from "@real1ty-obsidian-plugins";
+import { z } from "zod";
 
-export type ValueType =
-  | "string"
-  | "number"
-  | "boolean"
-  | "list"
-  | "date"
-  | "datetime"
-  | "object"
-  | "transform";
-export type ListMode = "replace" | "append";
-export type DeleteMode = "property" | "values";
+export const ValueTypeSchema = z.enum([
+  "string",
+  "number",
+  "boolean",
+  "list",
+  "date",
+  "datetime",
+  "object",
+  "transform",
+]);
+export const ListModeSchema = z.enum(["replace", "append"]);
+export const DeleteModeSchema = z.enum(["property", "values"]);
+
+export type ValueType = z.infer<typeof ValueTypeSchema>;
+export type ListMode = z.infer<typeof ListModeSchema>;
+export type DeleteMode = z.infer<typeof DeleteModeSchema>;
 
 export interface DeleteOp {
   type: "delete";
@@ -65,29 +71,46 @@ export interface ReorderRun extends BaseRun {
 
 export type HistoryRun = OperationRun | FileDeleteRun | ReorderRun;
 
-export type PropertyDeleteAction = Omit<DeleteOp, "key">;
+export const PropertyDeleteActionSchema = z.object({
+  type: z.literal("delete"),
+  deleteMode: DeleteModeSchema,
+  valuesToRemove: z.array(z.string()),
+});
 
-export interface ValueFields {
-  valueType: ValueType;
-  stringValue: string;
-  numberValue: string;
-  booleanValue: boolean;
-  listValues: string[];
-  listMode: ListMode;
-  objectValue: string;
-  transformExpression: string;
-}
+export type PropertyDeleteAction = z.infer<typeof PropertyDeleteActionSchema>;
 
-export interface PropertySetAction extends ValueFields {
-  type: "set";
-}
+export const ValueFieldsSchema = z.object({
+  valueType: ValueTypeSchema,
+  stringValue: z.string(),
+  numberValue: z.string(),
+  booleanValue: z.boolean(),
+  listValues: z.array(z.string()),
+  listMode: ListModeSchema,
+  objectValue: z.string(),
+  transformExpression: z.string(),
+});
 
-export interface PropertyTransformAction {
-  type: "transform";
-  expression: string;
-}
+export type ValueFields = z.infer<typeof ValueFieldsSchema>;
 
-export type PropertyAction =
-  | PropertyDeleteAction
-  | PropertySetAction
-  | PropertyTransformAction;
+export const PropertySetActionSchema = ValueFieldsSchema.extend({
+  type: z.literal("set"),
+});
+
+export type PropertySetAction = z.infer<typeof PropertySetActionSchema>;
+
+export const PropertyTransformActionSchema = z.object({
+  type: z.literal("transform"),
+  expression: z.string(),
+});
+
+export type PropertyTransformAction = z.infer<
+  typeof PropertyTransformActionSchema
+>;
+
+export const PropertyActionSchema = z.discriminatedUnion("type", [
+  PropertyDeleteActionSchema,
+  PropertySetActionSchema,
+  PropertyTransformActionSchema,
+]);
+
+export type PropertyAction = z.infer<typeof PropertyActionSchema>;
