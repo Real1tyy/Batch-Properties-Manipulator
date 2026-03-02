@@ -1,3 +1,5 @@
+import { Modal } from "obsidian";
+import type { App } from "obsidian";
 import Chart from "chart.js/auto";
 
 export interface ChartDataItem {
@@ -116,5 +118,68 @@ export class BpmPieChartBuilder {
       existingChart.destroy();
     }
     this.chart = null;
+  }
+}
+
+export const MAX_CHART_LEGEND_ITEMS = 15;
+
+export function aggregateChartData(
+  data: ChartDataItem[],
+  maxItems: number,
+): ChartDataItem[] {
+  if (data.length <= maxItems) return data;
+
+  const top = data.slice(0, maxItems);
+  const rest = data.slice(maxItems);
+  const otherValue = rest.reduce((sum, item) => sum + item.value, 0);
+
+  return [
+    ...top,
+    {
+      label: `Other (${rest.length})`,
+      value: otherValue,
+      color: "hsl(0, 0%, 60%)",
+    },
+  ];
+}
+
+export class ChartModal extends Modal {
+  private chartBuilder: BpmPieChartBuilder | null = null;
+
+  constructor(
+    app: App,
+    private chartData: ChartDataItem[],
+    private title?: string,
+  ) {
+    super(app);
+  }
+
+  onOpen(): void {
+    const { contentEl } = this;
+    contentEl.addClass("bpm-chart-modal");
+
+    if (this.title) {
+      contentEl.createEl("h3", { text: this.title });
+    }
+
+    const chartWrapper = contentEl.createDiv({
+      cls: "bpm-chart-modal-content",
+    });
+    const canvas = chartWrapper.createEl("canvas");
+
+    const displayData = aggregateChartData(
+      this.chartData,
+      MAX_CHART_LEGEND_ITEMS,
+    );
+    this.chartBuilder = new BpmPieChartBuilder(canvas, displayData, {
+      fontSize: 14,
+    });
+    this.chartBuilder.render();
+  }
+
+  onClose(): void {
+    this.chartBuilder?.destroy();
+    this.chartBuilder = null;
+    this.contentEl.empty();
   }
 }

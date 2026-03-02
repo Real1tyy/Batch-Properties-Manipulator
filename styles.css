@@ -27,13 +27,6 @@
 	gap: 4px;
 }
 
-.bpm-btn-minimize {
-	font-size: 18px;
-	font-weight: bold;
-	line-height: 1;
-	padding: 2px 8px;
-}
-
 /* Tab bar */
 .bpm-tab-bar {
 	display: flex;
@@ -307,6 +300,7 @@
 	width: 100%;
 	border-collapse: collapse;
 	font-size: 12px;
+	table-layout: fixed;
 }
 
 .bpm-prop-table th {
@@ -333,8 +327,24 @@
 	text-align: right;
 }
 
+.bpm-prop-th-files {
+	width: 100px;
+}
+
+.bpm-prop-files {
+	white-space: nowrap;
+	line-height: 1.4;
+}
+
+.bpm-prop-files-pct {
+	font-size: 11px;
+	opacity: 0.7;
+}
+
 .bpm-prop-value {
 	font-family: var(--font-monospace);
+	overflow-x: auto;
+	max-width: 0;
 }
 
 .bpm-prop-shared {
@@ -344,6 +354,47 @@
 .bpm-prop-varies {
 	color: var(--text-muted);
 	font-style: italic;
+}
+
+.bpm-prop-varies-clickable {
+	cursor: pointer;
+	text-decoration: underline;
+	text-decoration-style: dotted;
+}
+
+.bpm-prop-varies-clickable:hover {
+	color: var(--text-accent);
+}
+
+.modal:has(.bpm-value-distribution-modal) {
+	max-width: 1100px;
+	width: 90vw;
+}
+
+.bpm-value-distribution-modal {
+	padding: 20px;
+}
+
+.bpm-value-distribution-modal h3 {
+	margin-top: 0;
+}
+
+.bpm-value-distribution-modal .bpm-prop-table th:first-child,
+.bpm-value-distribution-modal .bpm-prop-table td:first-child {
+	width: 80%;
+}
+
+.bpm-value-distribution-modal .bpm-prop-table th:nth-child(2),
+.bpm-value-distribution-modal .bpm-prop-table td:nth-child(2),
+.bpm-value-distribution-modal .bpm-prop-table th:nth-child(3),
+.bpm-value-distribution-modal .bpm-prop-table td:nth-child(3) {
+	width: 10%;
+}
+
+.bpm-distribution-chart {
+	height: 500px;
+	min-height: 400px;
+	margin-top: 16px;
 }
 
 /* Type-aware set rows */

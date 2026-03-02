@@ -74,6 +74,15 @@ export class GeneralSettingsPage implements SettingsSection {
       max: 500,
       step: 10,
     });
+
+    this.ui.addSlider(containerEl, {
+      key: "valueDistributionPageSize",
+      name: "Value distribution page size",
+      desc: "Number of values to show per page in the value distribution modal (5–100)",
+      min: 5,
+      max: 100,
+      step: 5,
+    });
   }
 
   private addActions(containerEl: HTMLElement): void {

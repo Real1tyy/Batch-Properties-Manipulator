@@ -60,6 +60,12 @@ export const NotesManipulatorSettingsSchema = z.object({
     .min(10)
     .max(500)
     .default(SETTINGS_DEFAULTS.FILE_LIST_PAGE_SIZE),
+  valueDistributionPageSize: z
+    .number()
+    .int()
+    .min(5)
+    .max(100)
+    .default(SETTINGS_DEFAULTS.VALUE_DISTRIBUTION_PAGE_SIZE),
   aiEnabled: z.boolean().default(true),
   openaiApiKeySecretName: z.string().default(""),
   anthropicApiKeySecretName: z.string().default(""),

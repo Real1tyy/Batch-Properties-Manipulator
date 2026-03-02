@@ -1,6 +1,7 @@
 import { Menu } from "obsidian";
 import type { App, TFile } from "obsidian";
 import type { PropertyAction } from "../../types";
+import { formatPropertyValue } from "../../core/property-analyzer";
 import type { AnalysisResult } from "../../core/property-analyzer";
 import type { ModalMode } from "../../types";
 import { VALUE_TYPE_CONFIG } from "../../core/value-type-config";
@@ -10,6 +11,7 @@ import {
   renderPaginatedFileList,
   copyToClipboard,
 } from "./paginated-file-list";
+import { ValueDistributionModal } from "../modals/value-distribution-modal";
 
 export interface AnalysisPanelOptions {
   app: App;
@@ -20,6 +22,7 @@ export interface AnalysisPanelOptions {
   propertyActions: Map<string, PropertyAction>;
   collapsedSections: Map<string, boolean>;
   fileListPageSize: number;
+  valueDistributionPageSize: number;
   hoverParent: HTMLElement;
   onPropertyAction: (key: string, action: PropertyAction | null) => void;
   onOpenSetModal: (
@@ -45,6 +48,7 @@ export function renderAnalysisPanel(
     propertyActions,
     collapsedSections,
     fileListPageSize,
+    valueDistributionPageSize,
     hoverParent,
     onPropertyAction,
     onOpenSetModal,
@@ -72,30 +76,23 @@ export function renderAnalysisPanel(
       keyCell.setText(stat.key);
       keyCell.addEventListener("click", () => void copyToClipboard(stat.key));
 
-      row.createEl("td", {
-        text: `${stat.fileCount} / ${analysisResult.matchedFileCount}`,
-        cls: "bpm-prop-count",
+      const filePct =
+        analysisResult.matchedFileCount > 0
+          ? ((stat.fileCount / analysisResult.matchedFileCount) * 100).toFixed(
+              0,
+            )
+          : "0";
+      const filesCell = row.createEl("td", {
+        cls: "bpm-prop-count bpm-prop-files",
       });
-
-      const valueCell = row.createEl("td", { cls: "bpm-prop-value" });
-      if (stat.hasSharedValue) {
-        const display =
-          stat.sharedValue === null || stat.sharedValue === undefined
-            ? "(null)"
-            : typeof stat.sharedValue === "object"
-              ? JSON.stringify(stat.sharedValue)
-              : String(stat.sharedValue);
-        valueCell.setText(display);
-        valueCell.addClass("bpm-prop-shared");
-        valueCell.addClass("bpm-copyable");
-        valueCell.addEventListener(
-          "click",
-          () => void copyToClipboard(display),
-        );
-      } else {
-        valueCell.setText("(varies)");
-        valueCell.addClass("bpm-prop-varies");
-      }
+      filesCell.createSpan({
+        text: `${stat.fileCount} / ${analysisResult.matchedFileCount}`,
+      });
+      filesCell.createEl("br");
+      filesCell.createSpan({
+        text: `(${filePct}%)`,
+        cls: "bpm-prop-files-pct",
+      });
 
       if (isPropertiesMode) {
         const actionCell = row.createEl("td", { cls: "bpm-prop-action" });
@@ -124,6 +121,42 @@ export function renderAnalysisPanel(
             onOpenTransformModal,
           );
         });
+      }
+
+      const valueCell = row.createEl("td", { cls: "bpm-prop-value" });
+      if (stat.hasSharedValue) {
+        const display = formatPropertyValue(stat.sharedValue);
+        valueCell.setText(display);
+        valueCell.addClass("bpm-prop-shared");
+        valueCell.addClass("bpm-copyable");
+        valueCell.addEventListener(
+          "click",
+          () => void copyToClipboard(display),
+        );
+      } else {
+        valueCell.addClass("bpm-prop-varies");
+        if (stat.valueDistribution && stat.valueDistribution.length > 0) {
+          const mostCommon = stat.valueDistribution[0];
+          const pct =
+            stat.fileCount > 0
+              ? ((mostCommon.count / stat.fileCount) * 100).toFixed(0)
+              : "0";
+          valueCell.setText(
+            `${formatPropertyValue(mostCommon.value)} (${pct}%)`,
+          );
+          valueCell.addClass("bpm-prop-varies-clickable");
+          valueCell.addEventListener("click", () => {
+            new ValueDistributionModal(
+              app,
+              stat.key,
+              stat.valueDistribution!,
+              stat.fileCount,
+              valueDistributionPageSize,
+            ).open();
+          });
+        } else {
+          valueCell.setText("(varies)");
+        }
       }
     }
   };
@@ -227,11 +260,11 @@ function renderAnalysisProperties(
       const thead = table.createEl("thead");
       const headerRow = thead.createEl("tr");
       headerRow.createEl("th", { text: "Property" });
-      headerRow.createEl("th", { text: "Files" });
-      headerRow.createEl("th", { text: "Value" });
+      headerRow.createEl("th", { text: "Files", cls: "bpm-prop-th-files" });
       if (isPropertiesMode) {
         headerRow.createEl("th", { text: "Action" });
       }
+      headerRow.createEl("th", { text: "Value" });
 
       onTbodyCreated(table.createEl("tbody"));
     },

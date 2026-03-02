@@ -1,13 +1,37 @@
 import type { App, TFile } from "obsidian";
-import { getUserFrontmatter } from "@real1ty-obsidian-plugins";
+import {
+  extractDisplayName,
+  getUserFrontmatter,
+} from "@real1ty-obsidian-plugins";
 import type { CollectOptions } from "./executor";
 import { collectAndFilterFiles } from "./executor";
+
+export interface ValueDistributionEntry {
+  value: unknown;
+  count: number;
+}
 
 export interface PropertyStat {
   key: string;
   fileCount: number;
   hasSharedValue: boolean;
   sharedValue: unknown;
+  valueDistribution?: ValueDistributionEntry[];
+}
+
+export function formatPropertyValue(value: unknown): string {
+  if (value === null || value === undefined) return "(null)";
+  if (typeof value === "object") {
+    if (Array.isArray(value)) {
+      return value.map((v) => formatPropertyValue(v)).join(", ");
+    }
+    return JSON.stringify(value);
+  }
+  const str = String(value);
+  if (str.startsWith("[[") && str.endsWith("]]")) {
+    return extractDisplayName(str);
+  }
+  return str;
 }
 
 export interface AnalysisResult {
@@ -53,11 +77,29 @@ export async function analyzeProperties(
       (v) => JSON.stringify(v) === firstSerialized,
     );
 
+    let valueDistribution: ValueDistributionEntry[] | undefined;
+    if (!hasSharedValue) {
+      const freqMap = new Map<string, { value: unknown; count: number }>();
+      for (const v of values) {
+        const serialized = JSON.stringify(v);
+        const existing = freqMap.get(serialized);
+        if (existing) {
+          existing.count++;
+        } else {
+          freqMap.set(serialized, { value: v, count: 1 });
+        }
+      }
+      valueDistribution = Array.from(freqMap.values()).sort(
+        (a, b) => b.count - a.count,
+      );
+    }
+
     properties.push({
       key,
       fileCount: count,
       hasSharedValue,
       sharedValue: hasSharedValue ? values[0] : undefined,
+      valueDistribution,
     });
   }
 

@@ -18,13 +18,23 @@ Click the **Analyze** button in the Filter section after configuring your [scope
 
 Each row shows:
 
-| Column   | Description                                                                       |
-| -------- | --------------------------------------------------------------------------------- |
-| Property | The frontmatter key name                                                          |
-| Count    | How many matched files have this property                                         |
-| Value    | The shared value if all files have the same value, or "(varies)" if values differ |
+| Column   | Description                                                                                                      |
+| -------- | ---------------------------------------------------------------------------------------------------------------- |
+| Property | The frontmatter key name                                                                                         |
+| Count    | How many matched files have this property                                                                        |
+| Value    | The shared value if all files have the same value, or the most common value with its percentage if values differ |
 
 The table is sorted by frequency (most common properties first).
+
+### Value Distribution
+
+When a property has different values across files, the Value column shows the most common value and what percentage of files have it (e.g., "Work (45%)"). Click the value to open a **distribution modal** that shows:
+
+- A paginated frequency table listing every distinct value, its count, and percentage — click **Load more** to reveal additional values
+- A pie chart visualizing the distribution across all values, with the legend displayed below the chart for maximum chart width
+- An **Expand chart** button to view the pie chart in a larger full-screen modal
+
+The number of values shown per page defaults to 10 and can be changed in **Settings → General → Value distribution page size**.
 
 ## Matched Files List
 

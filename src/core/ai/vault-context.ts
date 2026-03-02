@@ -1,4 +1,5 @@
 import type { App } from "obsidian";
+import { formatPropertyValue } from "../property-analyzer";
 import type { AnalysisResult } from "../property-analyzer";
 
 export function buildDirectoryTree(app: App): string {
@@ -52,13 +53,14 @@ export function formatPropertyAnalysis(analysis: AnalysisResult): string {
   for (const stat of analysis.properties) {
     let valueInfo: string;
     if (stat.hasSharedValue) {
-      const display =
-        stat.sharedValue === null || stat.sharedValue === undefined
-          ? "null"
-          : typeof stat.sharedValue === "object"
-            ? JSON.stringify(stat.sharedValue)
-            : String(stat.sharedValue);
-      valueInfo = `all = ${display}`;
+      valueInfo = `all = ${formatPropertyValue(stat.sharedValue)}`;
+    } else if (stat.valueDistribution && stat.valueDistribution.length > 0) {
+      const top = stat.valueDistribution[0];
+      const pct =
+        stat.fileCount > 0
+          ? ((top.count / stat.fileCount) * 100).toFixed(0)
+          : "0";
+      valueInfo = `varies (most common: ${formatPropertyValue(top.value)}, ${pct}%, ${stat.valueDistribution.length} distinct values)`;
     } else {
       valueInfo = "varies";
     }

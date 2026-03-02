@@ -27,7 +27,7 @@ export class NotesManipulatorSettingsTab extends PluginSettingTab {
     const sections: SettingsSection[] = [
       new GeneralSettingsPage(plugin, ui),
       new AISettingsPage(plugin, ui),
-      new StatisticsPage(app),
+      new StatisticsPage(app, settingsStore),
     ];
 
     this.navigation = new SettingsNavigation({

@@ -2,79 +2,32 @@ import {
   generateColors,
   type SettingsSection,
 } from "@real1ty-obsidian-plugins";
-import { Modal } from "obsidian";
 import type { App } from "obsidian";
-import { analyzeProperties } from "../../core/property-analyzer";
-import { BpmPieChartBuilder } from "../../utils/chart-utils";
+import {
+  analyzeProperties,
+  formatPropertyValue,
+} from "../../core/property-analyzer";
+import type { PropertyStat } from "../../core/property-analyzer";
+import type { SettingsStore } from "../../core/settings-store";
+import {
+  BpmPieChartBuilder,
+  ChartModal,
+  MAX_CHART_LEGEND_ITEMS,
+} from "../../utils/chart-utils";
 import type { ChartDataItem } from "../../utils/chart-utils";
-
-const MAX_CHART_LEGEND_ITEMS = 15;
-
-class ChartModal extends Modal {
-  private chartBuilder: BpmPieChartBuilder | null = null;
-
-  constructor(
-    app: App,
-    private chartData: ChartDataItem[],
-  ) {
-    super(app);
-  }
-
-  onOpen(): void {
-    const { contentEl } = this;
-    contentEl.addClass("bpm-chart-modal");
-
-    const chartWrapper = contentEl.createDiv({
-      cls: "bpm-chart-modal-content",
-    });
-    const canvas = chartWrapper.createEl("canvas");
-
-    const displayData = aggregateChartData(
-      this.chartData,
-      MAX_CHART_LEGEND_ITEMS,
-    );
-    this.chartBuilder = new BpmPieChartBuilder(canvas, displayData, {
-      fontSize: 14,
-    });
-    this.chartBuilder.render();
-  }
-
-  onClose(): void {
-    this.chartBuilder?.destroy();
-    this.chartBuilder = null;
-    this.contentEl.empty();
-  }
-}
-
-function aggregateChartData(
-  data: ChartDataItem[],
-  maxItems: number,
-): ChartDataItem[] {
-  if (data.length <= maxItems) return data;
-
-  const top = data.slice(0, maxItems);
-  const rest = data.slice(maxItems);
-  const otherValue = rest.reduce((sum, item) => sum + item.value, 0);
-
-  return [
-    ...top,
-    {
-      label: `Other (${rest.length})`,
-      value: otherValue,
-      color: "hsl(0, 0%, 60%)",
-    },
-  ];
-}
+import { ValueDistributionModal } from "../../components/modals/value-distribution-modal";
 
 export class StatisticsPage implements SettingsSection {
   readonly id = "statistics";
   readonly label = "Statistics";
 
   private app: App;
+  private settingsStore: SettingsStore;
   private chartBuilder: BpmPieChartBuilder | null = null;
 
-  constructor(app: App) {
+  constructor(app: App, settingsStore: SettingsStore) {
     this.app = app;
+    this.settingsStore = settingsStore;
   }
 
   display(containerEl: HTMLElement): void {
@@ -106,7 +59,11 @@ export class StatisticsPage implements SettingsSection {
         text: `${result.properties.length} properties found across ${result.matchedFileCount} files`,
       });
 
-      this.renderPropertiesTable(containerEl, result.properties);
+      this.renderPropertiesTable(
+        containerEl,
+        result.properties,
+        result.matchedFileCount,
+      );
       this.renderPropertiesChart(containerEl, result.properties);
     } catch {
       loadingEl.setText("Failed to load properties.");
@@ -115,12 +72,8 @@ export class StatisticsPage implements SettingsSection {
 
   private renderPropertiesTable(
     container: HTMLElement,
-    properties: Array<{
-      key: string;
-      fileCount: number;
-      hasSharedValue: boolean;
-      sharedValue: unknown;
-    }>,
+    properties: PropertyStat[],
+    matchedFileCount: number,
   ): void {
     const section = container.createDiv({
       cls: "bpm-settings-chart-container",
@@ -137,25 +90,56 @@ export class StatisticsPage implements SettingsSection {
     const thead = table.createEl("thead");
     const headerRow = thead.createEl("tr");
     headerRow.createEl("th", { text: "Property" });
-    headerRow.createEl("th", { text: "Files" });
+    headerRow.createEl("th", { text: "Files", cls: "bpm-prop-th-files" });
     headerRow.createEl("th", { text: "Value" });
 
     const tbody = table.createEl("tbody");
     for (const prop of properties) {
       const row = tbody.createEl("tr");
       row.createEl("td", { text: prop.key, cls: "bpm-prop-key" });
-      row.createEl("td", {
-        text: String(prop.fileCount),
-        cls: "bpm-prop-count",
+
+      const filePct =
+        matchedFileCount > 0
+          ? ((prop.fileCount / matchedFileCount) * 100).toFixed(0)
+          : "0";
+      const filesCell = row.createEl("td", {
+        cls: "bpm-prop-count bpm-prop-files",
+      });
+      filesCell.createSpan({ text: `${prop.fileCount} / ${matchedFileCount}` });
+      filesCell.createEl("br");
+      filesCell.createSpan({
+        text: `(${filePct}%)`,
+        cls: "bpm-prop-files-pct",
       });
 
       const valueCell = row.createEl("td", { cls: "bpm-prop-value" });
       if (prop.hasSharedValue) {
-        valueCell.setText(JSON.stringify(prop.sharedValue));
+        valueCell.setText(formatPropertyValue(prop.sharedValue));
         valueCell.addClass("bpm-prop-shared");
       } else {
-        valueCell.setText("(varies)");
         valueCell.addClass("bpm-prop-varies");
+        if (prop.valueDistribution && prop.valueDistribution.length > 0) {
+          const mostCommon = prop.valueDistribution[0];
+          const pct =
+            prop.fileCount > 0
+              ? ((mostCommon.count / prop.fileCount) * 100).toFixed(0)
+              : "0";
+          valueCell.setText(
+            `${formatPropertyValue(mostCommon.value)} (${pct}%)`,
+          );
+          valueCell.addClass("bpm-prop-varies-clickable");
+          valueCell.addEventListener("click", () => {
+            new ValueDistributionModal(
+              this.app,
+              prop.key,
+              prop.valueDistribution!,
+              prop.fileCount,
+              this.settingsStore.currentSettings.valueDistributionPageSize,
+            ).open();
+          });
+        } else {
+          valueCell.setText("(varies)");
+        }
       }
     }
 

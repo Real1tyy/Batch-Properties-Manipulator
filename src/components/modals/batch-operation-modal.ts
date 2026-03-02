@@ -237,17 +237,7 @@ export class BatchOperationModal extends Modal {
       this.clearAllFields();
       this.render();
     });
-
-    const minimizeBtn = controls.createEl("button", {
-      text: "−",
-      cls: "bpm-btn bpm-btn-minimize",
-      attr: { title: "Minimize modal" },
-    });
-    minimizeBtn.addEventListener("click", () => {
-      this.minimize();
-    });
   }
-
   // ── Tab Bar ─────────────────────────────────────────────────────────
 
   private renderTabBar(container: HTMLElement): void {
@@ -447,6 +437,8 @@ export class BatchOperationModal extends Modal {
       propertyActions: this.propertyActions,
       collapsedSections: this.collapsedSections,
       fileListPageSize: this.settingsStore.currentSettings.fileListPageSize,
+      valueDistributionPageSize:
+        this.settingsStore.currentSettings.valueDistributionPageSize,
       hoverParent: this.containerEl,
       onPropertyAction: (key, action) => {
         this.pushSnapshot();
