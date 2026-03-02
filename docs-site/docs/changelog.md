@@ -14,6 +14,8 @@ All notable changes to Notes Manipulator will be documented here.
 
 - **JSON form filler**: Fill the batch operation form by pasting a JSON object — no API key required. Click the **JSON** button in the modal header, edit the pre-filled template, and click Fill Form. Adapts to the current tab: full schema in Edit Properties, filters-only in Delete Files / Order Properties. [Learn more →](./features/json-form-filler)
 
+- **Property order preservation fix**: Loading a preset or filling the Order Properties form via JSON no longer scrambles the property order. Previously, the post-load analysis would overwrite the saved order with the order discovered from files. Now the saved order is preserved and only newly discovered properties are appended.
+
 - **Property transform expressions**: Compute a property's value from other frontmatter properties using a simple expression — no JavaScript function body needed. Available via the "Transform..." context menu item on any property in the analysis table, or as a "Transform" value type when adding new properties. The AI assistant can also generate transform expressions automatically. [Learn more →](./features/edit-properties#transform-expressions)
 
 - **Action column overflow fix**: Long values in the Action column of the properties table are now truncated with an ellipsis instead of pushing the column off-screen.

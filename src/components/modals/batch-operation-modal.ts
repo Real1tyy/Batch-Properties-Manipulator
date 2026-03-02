@@ -830,8 +830,20 @@ export class BatchOperationModal extends Modal {
 
     if (this.mode === "orderProperties") {
       const orderResult = await analyzePropertyOrder(this.app, collectOptions);
-      this.propertyOrder = orderResult.propertyOrder;
       this.orderFiles = orderResult.matchedFiles;
+
+      if (this.propertyOrder.length > 0) {
+        // Preserve existing order (e.g. from a loaded preset) and append
+        // any newly discovered properties that aren't already in the list.
+        const existing = new Set(this.propertyOrder);
+        for (const key of orderResult.propertyOrder) {
+          if (!existing.has(key)) {
+            this.propertyOrder.push(key);
+          }
+        }
+      } else {
+        this.propertyOrder = orderResult.propertyOrder;
+      }
     }
 
     // Properties mode post-analysis maintenance
