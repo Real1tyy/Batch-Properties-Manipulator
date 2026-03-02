@@ -90,6 +90,7 @@ export class BatchOperationModal extends Modal {
 
   private collapsedSections = new Map<string, boolean>();
   private debounceTimer: ReturnType<typeof setTimeout> | null = null;
+  private isRendering = false;
   private undoBtnEl: HTMLButtonElement | null = null;
   private redoBtnEl: HTMLButtonElement | null = null;
 
@@ -144,9 +145,13 @@ export class BatchOperationModal extends Modal {
       true,
     );
 
-    // Flush debounced snapshot when focus leaves any input/textarea
+    // Flush debounced snapshot when focus leaves any input/textarea.
+    // Guarded by isRendering to prevent contentEl.empty() from
+    // triggering spurious commits when it destroys focused inputs.
     this.modalEl.addEventListener("focusout", () => {
-      this.flushDebouncedCommit();
+      if (!this.isRendering) {
+        this.flushDebouncedCommit();
+      }
     });
   }
 
@@ -318,111 +323,116 @@ export class BatchOperationModal extends Modal {
   // ── Render (orchestration) ──────────────────────────────────────────
 
   private render(): void {
-    const { contentEl } = this;
-    contentEl.empty();
-    contentEl.addClass("bpm-modal");
+    this.isRendering = true;
+    try {
+      const { contentEl } = this;
+      contentEl.empty();
+      contentEl.addClass("bpm-modal");
 
-    this.renderHeader(contentEl);
-    renderAISection({
-      app: this.app,
-      container: contentEl,
-      settingsStore: this.settingsStore,
-      aiPromptText: this.aiPromptText,
-      selectedPromptIds: this.selectedPromptIds,
-      isScopeOnlyMode: this.isScopeOnlyMode,
-      folderPath: this.folderPath,
-      includeSubfolders: this.includeSubfolders,
-      collapsedSections: this.collapsedSections,
-      onPromptTextChange: (text) => {
-        this.aiPromptText = text;
-      },
-      onSelectedPromptsChange: () => {},
-      onResult: (result, isScopeOnly) => {
-        this.pushSnapshot();
-        if (isScopeOnly) {
-          this.applyScopeResult(result as ScopeResult);
-        } else {
-          this.applyFormResult(result as FormFillerResult);
-        }
-        void this.runAnalysis();
-      },
-      debouncedSnapshot: () => this.debouncedSnapshot(),
-    });
-
-    this.renderTabBar(contentEl);
-    renderScopeSection({
-      container: contentEl,
-      folderPath: this.folderPath,
-      includeSubfolders: this.includeSubfolders,
-      collapsedSections: this.collapsedSections,
-      onScopeChange: (folderPath, includeSubfolders) => {
-        this.folderPath = folderPath;
-        this.includeSubfolders = includeSubfolders;
-        this.clearAnalysis();
-        this.debouncedSnapshot();
-        if (this.mode === "orderProperties") {
-          void this.runAnalysis();
-        }
-      },
-    });
-    renderFilterSection({
-      container: contentEl,
-      filter: this.filter,
-      collapsedSections: this.collapsedSections,
-      onFilterChange: (filter) => {
-        this.filter = filter;
-        this.clearAnalysis();
-        this.debouncedSnapshot();
-        if (this.mode === "orderProperties") {
-          void this.runAnalysis();
-        }
-      },
-    });
-    this.renderAnalyzeButton(contentEl);
-    this.analysisPanelEl = contentEl.createDiv({ cls: "bpm-analysis-panel" });
-    this.renderAnalysisPanelContent();
-
-    if (this.mode === "properties") {
-      renderEditPropertiesSection({
-        container: contentEl,
-        setPairs: this.setPairs,
-        collapsedSections: this.collapsedSections,
-        onSetPairsChange: (setPairs) => {
-          this.setPairs = setPairs;
-        },
-        pushSnapshot: () => this.pushSnapshot(),
-        debouncedSnapshot: () => this.debouncedSnapshot(),
-      });
-      this.renderActions(contentEl);
-    } else if (this.mode === "orderProperties") {
-      renderOrderingSection({
-        container: contentEl,
-        propertyOrder: this.propertyOrder,
-        collapsedSections: this.collapsedSections,
-      });
-      renderOrderActions({
-        container: contentEl,
-        hasItems: this.propertyOrder.length > 0,
-        onPreview: () => void this.runOrderPreview(),
-        onApply: () => void this.runOrderApply(),
-      });
-    } else {
-      const deleteOptions = {
+      this.renderHeader(contentEl);
+      renderAISection({
         app: this.app,
         container: contentEl,
-        matchedFiles: this.matchedFiles,
-        deleteConfirmActive: this.deleteConfirmActive,
+        settingsStore: this.settingsStore,
+        aiPromptText: this.aiPromptText,
+        selectedPromptIds: this.selectedPromptIds,
+        isScopeOnlyMode: this.isScopeOnlyMode,
+        folderPath: this.folderPath,
+        includeSubfolders: this.includeSubfolders,
         collapsedSections: this.collapsedSections,
-        fileListPageSize: this.settingsStore.currentSettings.fileListPageSize,
-        hoverParent: this.containerEl,
-        onConfirmToggle: (active: boolean) => {
-          this.deleteConfirmActive = active;
-          this.render();
+        onPromptTextChange: (text) => {
+          this.aiPromptText = text;
         },
-        onDelete: () => void this.runDeleteFiles(),
-      };
-      renderDeleteFilesSection(deleteOptions);
-      renderDeleteFilesActions(deleteOptions);
+        onSelectedPromptsChange: () => {},
+        onResult: (result, isScopeOnly) => {
+          this.pushSnapshot();
+          if (isScopeOnly) {
+            this.applyScopeResult(result as ScopeResult);
+          } else {
+            this.applyFormResult(result as FormFillerResult);
+          }
+          void this.runAnalysis();
+        },
+        debouncedSnapshot: () => this.debouncedSnapshot(),
+      });
+
+      this.renderTabBar(contentEl);
+      renderScopeSection({
+        container: contentEl,
+        folderPath: this.folderPath,
+        includeSubfolders: this.includeSubfolders,
+        collapsedSections: this.collapsedSections,
+        onScopeChange: (folderPath, includeSubfolders) => {
+          this.folderPath = folderPath;
+          this.includeSubfolders = includeSubfolders;
+          this.clearAnalysis();
+          this.debouncedSnapshot();
+          if (this.mode === "orderProperties") {
+            void this.runAnalysis();
+          }
+        },
+      });
+      renderFilterSection({
+        container: contentEl,
+        filter: this.filter,
+        collapsedSections: this.collapsedSections,
+        onFilterChange: (filter) => {
+          this.filter = filter;
+          this.clearAnalysis();
+          this.debouncedSnapshot();
+          if (this.mode === "orderProperties") {
+            void this.runAnalysis();
+          }
+        },
+      });
+      this.renderAnalyzeButton(contentEl);
+      this.analysisPanelEl = contentEl.createDiv({ cls: "bpm-analysis-panel" });
+      this.renderAnalysisPanelContent();
+
+      if (this.mode === "properties") {
+        renderEditPropertiesSection({
+          container: contentEl,
+          setPairs: this.setPairs,
+          collapsedSections: this.collapsedSections,
+          onSetPairsChange: (setPairs) => {
+            this.setPairs = setPairs;
+          },
+          pushSnapshot: () => this.pushSnapshot(),
+          debouncedSnapshot: () => this.debouncedSnapshot(),
+        });
+        this.renderActions(contentEl);
+      } else if (this.mode === "orderProperties") {
+        renderOrderingSection({
+          container: contentEl,
+          propertyOrder: this.propertyOrder,
+          collapsedSections: this.collapsedSections,
+        });
+        renderOrderActions({
+          container: contentEl,
+          hasItems: this.propertyOrder.length > 0,
+          onPreview: () => void this.runOrderPreview(),
+          onApply: () => void this.runOrderApply(),
+        });
+      } else {
+        const deleteOptions = {
+          app: this.app,
+          container: contentEl,
+          matchedFiles: this.matchedFiles,
+          deleteConfirmActive: this.deleteConfirmActive,
+          collapsedSections: this.collapsedSections,
+          fileListPageSize: this.settingsStore.currentSettings.fileListPageSize,
+          hoverParent: this.containerEl,
+          onConfirmToggle: (active: boolean) => {
+            this.deleteConfirmActive = active;
+            this.render();
+          },
+          onDelete: () => void this.runDeleteFiles(),
+        };
+        renderDeleteFilesSection(deleteOptions);
+        renderDeleteFilesActions(deleteOptions);
+      }
+    } finally {
+      this.isRendering = false;
     }
   }
 
