@@ -7,8 +7,8 @@ class MinimizedBatchModalManagerClass {
   private static readonly MAX_HISTORY = 50;
 
   private state: MinimizedBatchModalState | null = null;
-  private undoStack: MinimizedBatchModalState[] = [];
-  private redoStack: MinimizedBatchModalState[] = [];
+  private history: MinimizedBatchModalState[] = [];
+  private historyIndex = -1;
   private restoreCallback: RestoreModalCallback | null = null;
 
   registerRestoreCallback(callback: RestoreModalCallback): void {
@@ -32,43 +32,51 @@ class MinimizedBatchModalManagerClass {
     this.clearHistory();
   }
 
-  pushSnapshot(state: MinimizedBatchModalState): void {
-    this.undoStack.push(structuredClone(state));
-    if (this.undoStack.length > MinimizedBatchModalManagerClass.MAX_HISTORY) {
-      this.undoStack.shift();
+  commitState(state: MinimizedBatchModalState): void {
+    const clone = structuredClone(state);
+
+    // Dedup: skip if identical to current position
+    if (
+      this.historyIndex >= 0 &&
+      JSON.stringify(this.history[this.historyIndex]) === JSON.stringify(clone)
+    ) {
+      return;
     }
-    this.redoStack = [];
+
+    // Truncate any redo states beyond current position
+    this.history = this.history.slice(0, this.historyIndex + 1);
+    this.history.push(clone);
+
+    if (this.history.length > MinimizedBatchModalManagerClass.MAX_HISTORY) {
+      this.history.shift();
+    } else {
+      this.historyIndex++;
+    }
   }
 
-  undo(
-    currentState: MinimizedBatchModalState,
-  ): MinimizedBatchModalState | null {
-    const previous = this.undoStack.pop();
-    if (!previous) return null;
-    this.redoStack.push(structuredClone(currentState));
-    return previous;
+  undo(): MinimizedBatchModalState | null {
+    if (this.historyIndex <= 0) return null;
+    this.historyIndex--;
+    return structuredClone(this.history[this.historyIndex]);
   }
 
-  redo(
-    currentState: MinimizedBatchModalState,
-  ): MinimizedBatchModalState | null {
-    const next = this.redoStack.pop();
-    if (!next) return null;
-    this.undoStack.push(structuredClone(currentState));
-    return next;
+  redo(): MinimizedBatchModalState | null {
+    if (this.historyIndex >= this.history.length - 1) return null;
+    this.historyIndex++;
+    return structuredClone(this.history[this.historyIndex]);
   }
 
   canUndo(): boolean {
-    return this.undoStack.length > 0;
+    return this.historyIndex > 0;
   }
 
   canRedo(): boolean {
-    return this.redoStack.length > 0;
+    return this.historyIndex < this.history.length - 1;
   }
 
   clearHistory(): void {
-    this.undoStack = [];
-    this.redoStack = [];
+    this.history = [];
+    this.historyIndex = -1;
   }
 
   restoreModal(): void {

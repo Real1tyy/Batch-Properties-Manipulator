@@ -87,7 +87,6 @@ export class BatchOperationModal extends Modal {
 
   private pendingRestoreState: MinimizedBatchModalState | null = null;
   private isClosingForReal = false;
-  private isUndoRedoRestore = false;
 
   private collapsedSections = new Map<string, boolean>();
   private debounceTimer: ReturnType<typeof setTimeout> | null = null;
@@ -114,10 +113,10 @@ export class BatchOperationModal extends Modal {
 
   onOpen(): void {
     if (this.pendingRestoreState) {
-      this.pushSnapshot();
       this.restoreFromState(this.pendingRestoreState);
       this.pendingRestoreState = null;
     }
+    this.commitCurrentState();
     this.render();
 
     if (
@@ -144,6 +143,11 @@ export class BatchOperationModal extends Modal {
       },
       true,
     );
+
+    // Flush debounced snapshot when focus leaves any input/textarea
+    this.modalEl.addEventListener("focusout", () => {
+      this.flushDebouncedCommit();
+    });
   }
 
   onClose(): void {
@@ -683,24 +687,31 @@ export class BatchOperationModal extends Modal {
 
   // ── Undo / Redo ─────────────────────────────────────────────────────
 
-  private pushSnapshot(): void {
-    MinimizedBatchModalManager.pushSnapshot(this.extractState());
+  private commitCurrentState(): void {
+    MinimizedBatchModalManager.commitState(this.extractState());
     this.updateUndoRedoButtons();
   }
 
+  /** Immediate commit — used for discrete actions (buttons, selects, etc.). */
+  private pushSnapshot(): void {
+    this.flushDebouncedCommit();
+    this.commitCurrentState();
+  }
+
+  /** Debounced commit — used for text input (typing). Commits after 500ms idle. */
   private debouncedSnapshot(): void {
     if (this.debounceTimer) clearTimeout(this.debounceTimer);
     this.debounceTimer = setTimeout(() => {
       this.debounceTimer = null;
-      this.pushSnapshot();
+      this.commitCurrentState();
     }, 500);
   }
 
-  private flushDebouncedSnapshot(): void {
+  private flushDebouncedCommit(): void {
     if (this.debounceTimer) {
       clearTimeout(this.debounceTimer);
       this.debounceTimer = null;
-      this.pushSnapshot();
+      this.commitCurrentState();
     }
   }
 
@@ -712,23 +723,21 @@ export class BatchOperationModal extends Modal {
   }
 
   private undoForm(): void {
-    this.flushDebouncedSnapshot();
-    const previous = MinimizedBatchModalManager.undo(this.extractState());
+    this.flushDebouncedCommit();
+    this.commitCurrentState();
+    const previous = MinimizedBatchModalManager.undo();
     if (!previous) return;
-    this.isUndoRedoRestore = true;
     this.restoreFromState(previous);
-    this.isUndoRedoRestore = false;
     this.render();
+    this.updateUndoRedoButtons();
   }
 
   private redoForm(): void {
-    this.flushDebouncedSnapshot();
-    const next = MinimizedBatchModalManager.redo(this.extractState());
+    const next = MinimizedBatchModalManager.redo();
     if (!next) return;
-    this.isUndoRedoRestore = true;
     this.restoreFromState(next);
-    this.isUndoRedoRestore = false;
     this.render();
+    this.updateUndoRedoButtons();
   }
 
   // ── Result Handlers ─────────────────────────────────────────────────
