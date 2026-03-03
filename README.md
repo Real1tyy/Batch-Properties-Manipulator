@@ -2,8 +2,8 @@
 
 # Notes Manipulator
 
-![Release](https://img.shields.io/github/v/release/Real1tyy/NotesManipulator?label=Latest%20Release&style=for-the-badge)
-![License](https://img.shields.io/github/license/Real1tyy/NotesManipulator?style=for-the-badge)
+![Release](https://img.shields.io/github/v/release/Real1tyy/Notes-Manipulator?label=Latest%20Release&style=for-the-badge)
+![License](https://img.shields.io/github/license/Real1tyy/Notes-Manipulator?style=for-the-badge)
 ![Obsidian](https://img.shields.io/badge/obsidian-plugin-purple.svg?style=for-the-badge)
 
 **Bulk edit, delete, and transform frontmatter properties across folders or your entire Obsidian vault — with full undo/redo and a diff preview.**
@@ -31,12 +31,12 @@
 
 1. Install the [BRAT plugin](https://github.com/TfTHacker/obsidian42-brat)
 2. Open Settings → BRAT → Add Beta Plugin
-3. Enter: `https://github.com/Real1tyy/NotesManipulator`
+3. Enter: `https://github.com/Real1tyy/Notes-Manipulator`
 4. Enable the plugin in Community Plugins
 
 ### Manual
 
-1. Download `main.js`, `manifest.json`, and `styles.css` from the [latest release](https://github.com/Real1tyy/NotesManipulator/releases)
+1. Download `main.js`, `manifest.json`, and `styles.css` from the [latest release](https://github.com/Real1tyy/Notes-Manipulator/releases)
 2. Place them in `{vault}/.obsidian/plugins/notes-manipulator/`
 3. Enable the plugin in Settings → Community Plugins
 
@@ -77,7 +77,7 @@ return properties;
 
 ## Documentation
 
-📚 **[Full Documentation](https://real1tyy.github.io/NotesManipulator/)**
+📚 **[Full Documentation](https://real1tyy.github.io/Notes-Manipulator/)**
 
 ---
 
