@@ -242,6 +242,34 @@
 	color: var(--text-normal);
 }
 
+/* Content replace rows */
+.bpm-content-replace-row .bpm-row {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+}
+
+.bpm-content-replace-row .bpm-content-find-input,
+.bpm-content-replace-row .bpm-content-replace-input {
+	flex: 1;
+	min-width: 0;
+}
+
+.bpm-regex-toggle {
+	display: flex;
+	align-items: center;
+	gap: 4px;
+	white-space: nowrap;
+	cursor: pointer;
+	font-size: var(--font-ui-small);
+	color: var(--text-muted);
+	flex-shrink: 0;
+}
+
+.bpm-regex-toggle input[type="checkbox"] {
+	margin: 0;
+}
+
 /* Key list (delete section) */
 .bpm-key-list {
 	display: flex;
