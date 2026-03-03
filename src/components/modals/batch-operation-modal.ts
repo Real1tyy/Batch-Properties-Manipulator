@@ -7,9 +7,15 @@ import type {
   PropertyAction,
   MinimizedBatchModalState,
   SetPairState,
+  ContentReplacePair,
+  ContentDiff,
   ModalMode,
 } from "../../types";
-import { EMPTY_FILTER, createDefaultSetPair } from "../../types";
+import {
+  EMPTY_FILTER,
+  createDefaultSetPair,
+  createDefaultContentReplacePair,
+} from "../../types";
 import type { CommandManager } from "@real1ty-obsidian-plugins";
 import type { HistoryStore } from "../../core/history-store";
 import type { SettingsStore } from "../../core/settings-store";
@@ -25,7 +31,12 @@ import {
 import type { AnalysisResult } from "../../core/property-analyzer";
 import { buildDeleteCommands } from "../../core/file-deleter";
 import { MinimizedBatchModalManager } from "../../core/minimized-modal-manager";
-import type { FormFillerResult, ScopeResult, OrderResult } from "../../core/ai";
+import type {
+  FormFillerResult,
+  ScopeResult,
+  OrderResult,
+  ContentReplaceResult,
+} from "../../core/ai";
 import { VALUE_TYPE_CONFIG } from "../../core/value-type-config";
 import { DiffModal } from "./diff-modal";
 import { SetPropertyModal } from "./set-property-modal";
@@ -53,6 +64,7 @@ import {
   renderOrderingSection,
   renderOrderActions,
 } from "../widgets/ordering-section";
+import { renderContentReplaceSection } from "../widgets/content-replace-section";
 import { renderAISection } from "../widgets/ai-section";
 import type {
   BatchPreset,
@@ -71,6 +83,9 @@ export class BatchOperationModal extends Modal {
 
   private propertyActions = new Map<string, PropertyAction>();
   private setPairs: SetPairState[] = [createDefaultSetPair()];
+  private contentReplacePairs: ContentReplacePair[] = [
+    createDefaultContentReplacePair(),
+  ];
 
   private analysisResult: AnalysisResult | null = null;
   private analysisPanelEl: HTMLElement | null = null;
@@ -206,10 +221,12 @@ export class BatchOperationModal extends Modal {
         this.folderPath,
         this.includeSubfolders,
         this.propertyOrder,
-        (result, isScopeOnly) => {
+        (result, resultType) => {
           this.pushSnapshot();
-          if (isScopeOnly) {
+          if (resultType === "scope") {
             this.applyScopeResult(result as ScopeResult);
+          } else if (resultType === "contentReplace") {
+            this.applyContentReplaceResult(result as ContentReplaceResult);
           } else if (this.mode === "orderProperties") {
             this.applyOrderResult(result as OrderResult);
           } else {
@@ -289,6 +306,18 @@ export class BatchOperationModal extends Modal {
         }
       }
     });
+
+    const contentTab = tabBar.createEl("button", {
+      text: "Edit Content",
+      cls: `bpm-tab ${this.mode === "editContent" ? "bpm-tab-active" : ""}`,
+    });
+    contentTab.addEventListener("click", () => {
+      if (this.mode !== "editContent") {
+        this.mode = "editContent";
+        this.deleteConfirmActive = false;
+        this.render();
+      }
+    });
   }
 
   // ── Analyze Button ──────────────────────────────────────────────────
@@ -336,7 +365,7 @@ export class BatchOperationModal extends Modal {
         settingsStore: this.settingsStore,
         aiPromptText: this.aiPromptText,
         selectedPromptIds: this.selectedPromptIds,
-        isScopeOnlyMode: this.isScopeOnlyMode,
+        mode: this.mode,
         folderPath: this.folderPath,
         includeSubfolders: this.includeSubfolders,
         collapsedSections: this.collapsedSections,
@@ -344,10 +373,12 @@ export class BatchOperationModal extends Modal {
           this.aiPromptText = text;
         },
         onSelectedPromptsChange: () => {},
-        onResult: (result, isScopeOnly) => {
+        onResult: (result, resultType) => {
           this.pushSnapshot();
-          if (isScopeOnly) {
+          if (resultType === "scope") {
             this.applyScopeResult(result as ScopeResult);
+          } else if (resultType === "contentReplace") {
+            this.applyContentReplaceResult(result as ContentReplaceResult);
           } else {
             this.applyFormResult(result as FormFillerResult);
           }
@@ -396,6 +427,18 @@ export class BatchOperationModal extends Modal {
           collapsedSections: this.collapsedSections,
           onSetPairsChange: (setPairs) => {
             this.setPairs = setPairs;
+          },
+          pushSnapshot: () => this.pushSnapshot(),
+          debouncedSnapshot: () => this.debouncedSnapshot(),
+        });
+        this.renderActions(contentEl);
+      } else if (this.mode === "editContent") {
+        renderContentReplaceSection({
+          container: contentEl,
+          contentReplacePairs: this.contentReplacePairs,
+          collapsedSections: this.collapsedSections,
+          onContentReplacePairsChange: (pairs) => {
+            this.contentReplacePairs = pairs;
           },
           pushSnapshot: () => this.pushSnapshot(),
           debouncedSnapshot: () => this.debouncedSnapshot(),
@@ -509,11 +552,14 @@ export class BatchOperationModal extends Modal {
     this.filter = { ...EMPTY_FILTER };
     this.propertyActions.clear();
     this.setPairs = [createDefaultSetPair()];
+    this.contentReplacePairs = [createDefaultContentReplacePair()];
     this.analysisResult = null;
     this.matchedFiles = [];
     this.deleteConfirmActive = false;
     this.propertyOrder = [];
     this.orderFiles = [];
+    this.aiPromptText = "";
+    this.selectedPromptIds.clear();
   }
 
   private minimize(): void {
@@ -539,6 +585,11 @@ export class BatchOperationModal extends Modal {
       filter: { ...this.filter },
       propertyActions,
       setPairs: this.setPairs.map((sp) => structuredClone(sp)),
+      contentReplacePairs: this.contentReplacePairs.map((p) =>
+        structuredClone(p),
+      ),
+      aiPromptText: this.aiPromptText,
+      selectedPromptIds: [...this.selectedPromptIds],
     };
   }
 
@@ -567,17 +618,27 @@ export class BatchOperationModal extends Modal {
     }
 
     this.setPairs = state.setPairs.map((sp) => structuredClone(sp));
+    this.contentReplacePairs = state.contentReplacePairs
+      ? state.contentReplacePairs.map((p) => structuredClone(p))
+      : [createDefaultContentReplacePair()];
+    this.aiPromptText = state.aiPromptText ?? "";
+    this.selectedPromptIds = new Set(state.selectedPromptIds ?? []);
   }
 
   // ── Presets ─────────────────────────────────────────────────────────
 
   private getPresetsKey(): keyof Pick<
     NotesManipulatorSettings,
-    "editPropertiesPresets" | "deleteFilesPresets" | "orderPropertiesPresets"
+    | "editPropertiesPresets"
+    | "deleteFilesPresets"
+    | "orderPropertiesPresets"
+    | "editContentPresets"
   > {
     switch (this.mode) {
       case "properties":
         return "editPropertiesPresets";
+      case "editContent":
+        return "editContentPresets";
       case "deleteFiles":
         return "deleteFilesPresets";
       case "orderProperties":
@@ -625,6 +686,7 @@ export class BatchOperationModal extends Modal {
       setPairs: state.setPairs,
       propertyOrder:
         this.mode === "orderProperties" ? [...this.propertyOrder] : undefined,
+      contentReplacePairs: state.contentReplacePairs,
       createdAt: now,
       updatedAt: overridePresetId ? now : undefined,
     };
@@ -666,6 +728,12 @@ export class BatchOperationModal extends Modal {
     this.setPairs = preset.setPairs
       ? (preset.setPairs as SetPairState[]).map((sp) => structuredClone(sp))
       : [createDefaultSetPair()];
+
+    this.contentReplacePairs = preset.contentReplacePairs
+      ? (preset.contentReplacePairs as ContentReplacePair[]).map((p) =>
+          structuredClone(p),
+        )
+      : [createDefaultContentReplacePair()];
 
     if (preset.propertyOrder) {
       this.propertyOrder = [...preset.propertyOrder];
@@ -831,13 +899,40 @@ export class BatchOperationModal extends Modal {
     this.render();
   }
 
+  private applyContentReplaceResult(result: ContentReplaceResult): void {
+    this.folderPath = result.folderPath;
+    this.includeSubfolders = result.includeSubfolders;
+    this.filter = {
+      filenameJs: result.filenameFilter,
+      frontmatterJs: result.frontmatterFilter,
+      contentJs: result.contentFilter,
+    };
+
+    this.contentReplacePairs =
+      result.contentReplacements.length > 0
+        ? result.contentReplacements.map((cr) => ({
+            find: cr.find,
+            replace: cr.replace,
+            isRegex: cr.isRegex,
+          }))
+        : [createDefaultContentReplacePair()];
+
+    this.analysisResult = null;
+    this.matchedFiles = [];
+
+    this.render();
+  }
+
   // ── Analysis ────────────────────────────────────────────────────────
 
   private async runAnalysis(): Promise<void> {
     const collectOptions = this.getCollectOptions();
 
-    this.analysisResult = await analyzeProperties(this.app, collectOptions);
     this.matchedFiles = await collectAndFilterFiles(this.app, collectOptions);
+    this.analysisResult =
+      this.mode === "editContent"
+        ? null
+        : await analyzeProperties(this.app, collectOptions);
 
     if (this.mode === "orderProperties") {
       const orderResult = await analyzePropertyOrder(this.app, collectOptions);
@@ -906,13 +1001,7 @@ export class BatchOperationModal extends Modal {
 
     this.renderAnalysisPanelContent();
 
-    if (
-      this.mode === "deleteFiles" ||
-      this.mode === "orderProperties" ||
-      this.mode === "properties"
-    ) {
-      this.render();
-    }
+    this.render();
   }
 
   private clearAnalysis(): void {
@@ -932,6 +1021,7 @@ export class BatchOperationModal extends Modal {
       filter: this.filter,
       propertyActions: this.propertyActions,
       setPairs: this.setPairs,
+      contentReplacePairs: this.contentReplacePairs,
     });
   }
 
@@ -942,6 +1032,7 @@ export class BatchOperationModal extends Modal {
       filter: this.filter,
       propertyActions: this.propertyActions,
       setPairs: this.setPairs,
+      contentReplacePairs: this.contentReplacePairs,
     });
   }
 
@@ -961,7 +1052,21 @@ export class BatchOperationModal extends Modal {
         operations,
       });
 
-      new DiffModal(this.app, result.diffs, "Preview Changes").open();
+      if (this.mode === "editContent") {
+        if (result.contentDiffs.length === 0) {
+          new Notice("No content changes would be made.");
+        } else {
+          const totalReplacements = result.contentDiffs.reduce(
+            (sum, d) => sum + d.replacements,
+            0,
+          );
+          new Notice(
+            `Preview: ${result.contentDiffs.length} file(s) would be modified with ${totalReplacements} replacement(s).`,
+          );
+        }
+      } else {
+        new DiffModal(this.app, result.diffs, "Preview Changes").open();
+      }
 
       if (result.errors.length > 0) {
         new Notice(
@@ -994,36 +1099,72 @@ export class BatchOperationModal extends Modal {
       }
 
       this.forceClose();
-      const { executedCount, errorCount } = await executeWithProgress(
-        this.app,
-        {
-          commands: result.macroCommand.getCommands(),
-          concurrency: this.settingsStore.currentSettings.propertyConcurrency,
-          label: "Applying changes",
-          buildHistoryRun: (executedMacro, _count, runId) => ({
-            type: "properties",
-            id: runId,
-            timestamp: new Date(),
-            scope: this.operationScope,
-            scopePath: this.folderPath,
-            includeSubfolders: this.includeSubfolders,
-            fileCount: result.fileCount,
-            diffs: result.diffs,
-            macroCommand: executedMacro,
-            undone: false,
-          }),
-        },
-        this.commandManager,
-        this.historyStore,
-      );
 
-      const totalErrors = result.errors.length + errorCount;
-      console.log(
-        `[BPM] Batch property edit complete: ${executedCount} succeeded, ${totalErrors} failed, ${result.diffs.length} files changed`,
-      );
+      if (this.mode === "editContent") {
+        const contentDiffs: ContentDiff[] = result.contentDiffs;
+        const { executedCount, errorCount } = await executeWithProgress(
+          this.app,
+          {
+            commands: result.macroCommand.getCommands(),
+            concurrency: this.settingsStore.currentSettings.propertyConcurrency,
+            label: "Applying content replacements",
+            buildHistoryRun: (executedMacro, _count, runId) => ({
+              type: "contentReplace",
+              id: runId,
+              timestamp: new Date(),
+              scope: this.operationScope,
+              scopePath: this.folderPath,
+              includeSubfolders: this.includeSubfolders,
+              fileCount: result.fileCount,
+              contentDiffs,
+              macroCommand: executedMacro,
+              undone: false,
+            }),
+          },
+          this.commandManager,
+          this.historyStore,
+        );
 
-      new DiffModal(this.app, result.diffs, "Applied Changes").open();
-      new Notice(`Applied changes to ${result.diffs.length} file(s).`);
+        const totalErrors = result.errors.length + errorCount;
+        console.log(
+          `[BPM] Batch content replace complete: ${executedCount} succeeded, ${totalErrors} failed, ${contentDiffs.length} files changed`,
+        );
+
+        new Notice(
+          `Applied content replacements to ${contentDiffs.length} file(s).`,
+        );
+      } else {
+        const { executedCount, errorCount } = await executeWithProgress(
+          this.app,
+          {
+            commands: result.macroCommand.getCommands(),
+            concurrency: this.settingsStore.currentSettings.propertyConcurrency,
+            label: "Applying changes",
+            buildHistoryRun: (executedMacro, _count, runId) => ({
+              type: "properties",
+              id: runId,
+              timestamp: new Date(),
+              scope: this.operationScope,
+              scopePath: this.folderPath,
+              includeSubfolders: this.includeSubfolders,
+              fileCount: result.fileCount,
+              diffs: result.diffs,
+              macroCommand: executedMacro,
+              undone: false,
+            }),
+          },
+          this.commandManager,
+          this.historyStore,
+        );
+
+        const totalErrors = result.errors.length + errorCount;
+        console.log(
+          `[BPM] Batch property edit complete: ${executedCount} succeeded, ${totalErrors} failed, ${result.diffs.length} files changed`,
+        );
+
+        new DiffModal(this.app, result.diffs, "Applied Changes").open();
+        new Notice(`Applied changes to ${result.diffs.length} file(s).`);
+      }
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
       new Notice(`Apply failed: ${message}`);

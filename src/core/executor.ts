@@ -6,9 +6,17 @@ import {
   sanitizeExpression,
 } from "@real1ty-obsidian-plugins";
 import type { Frontmatter } from "@real1ty-obsidian-plugins";
-import type { Operation, FileDiff, OperationScope, FileFilter } from "../types";
+import type {
+  Operation,
+  FileDiff,
+  ContentDiff,
+  ContentReplaceOp,
+  OperationScope,
+  FileFilter,
+} from "../types";
 import { MacroCommand } from "@real1ty-obsidian-plugins";
 import { EditFrontmatterCommand } from "./commands/edit-frontmatter-command";
+import { EditContentCommand } from "./commands/edit-content-command";
 import { evaluateTransformExpression } from "./transform-expression-evaluator";
 
 function arraysEqual(a: string[], b: string[]): boolean {
@@ -33,6 +41,7 @@ export interface ExecuteOptions extends CollectOptions {
 export interface ExecuteResult {
   macroCommand: MacroCommand;
   diffs: FileDiff[];
+  contentDiffs: ContentDiff[];
   fileCount: number;
   errors: Array<{ filePath: string; error: string }>;
 }
@@ -203,6 +212,50 @@ function applyOperations(
   return { result: current };
 }
 
+const FRONTMATTER_REGEX = /^---\r?\n[\s\S]*?\r?\n---\r?\n?/;
+
+function splitFrontmatterAndBody(content: string): {
+  frontmatter: string;
+  body: string;
+} {
+  const match = FRONTMATTER_REGEX.exec(content);
+  if (!match) return { frontmatter: "", body: content };
+  return { frontmatter: match[0], body: content.slice(match[0].length) };
+}
+
+function applyContentReplacements(
+  body: string,
+  ops: ContentReplaceOp[],
+): { result: string; replacementCount: number; error?: string } {
+  let current = body;
+  let totalCount = 0;
+
+  for (const op of ops) {
+    if (op.isRegex) {
+      let regex: RegExp;
+      try {
+        regex = new RegExp(op.find, "g");
+      } catch (e) {
+        return {
+          result: current,
+          replacementCount: totalCount,
+          error: `Invalid regex "${op.find}": ${e instanceof Error ? e.message : String(e)}`,
+        };
+      }
+      const before = current;
+      current = current.replace(regex, op.replace);
+      if (current !== before) totalCount++;
+    } else {
+      if (current.includes(op.find)) {
+        current = current.split(op.find).join(op.replace);
+        totalCount++;
+      }
+    }
+  }
+
+  return { result: current, replacementCount: totalCount };
+}
+
 export async function executeOperations(
   app: App,
   options: ExecuteOptions,
@@ -210,31 +263,65 @@ export async function executeOperations(
   const files = await collectAndFilterFiles(app, options);
   const macro = new MacroCommand();
   const diffs: FileDiff[] = [];
+  const contentDiffs: ContentDiff[] = [];
   const errors: Array<{ filePath: string; error: string }> = [];
 
-  for (const file of files) {
-    const before = getUserFrontmatter(app, file);
-    const { result: after, error } = applyOperations(
-      before,
-      options.operations,
-    );
+  const propertyOps = options.operations.filter(
+    (op): op is Exclude<Operation, ContentReplaceOp> =>
+      op.type !== "contentReplace",
+  );
+  const contentOps = options.operations.filter(
+    (op): op is ContentReplaceOp => op.type === "contentReplace",
+  );
 
-    if (error) {
-      errors.push({ filePath: file.path, error });
-      continue;
+  for (const file of files) {
+    // Property operations
+    if (propertyOps.length > 0) {
+      const before = getUserFrontmatter(app, file);
+      const { result: after, error } = applyOperations(before, propertyOps);
+
+      if (error) {
+        errors.push({ filePath: file.path, error });
+      } else {
+        const diff = compareFrontmatter(before, after);
+        if (diff.hasChanges) {
+          diffs.push({ filePath: file.path, diff });
+          macro.addCommand(
+            new EditFrontmatterCommand(app, file, before, after),
+          );
+        }
+      }
     }
 
-    const diff = compareFrontmatter(before, after);
+    // Content replacement operations
+    if (contentOps.length > 0) {
+      const fullContent = await app.vault.cachedRead(file);
+      const { frontmatter, body } = splitFrontmatterAndBody(fullContent);
+      const {
+        result: newBody,
+        replacementCount,
+        error,
+      } = applyContentReplacements(body, contentOps);
 
-    if (diff.hasChanges) {
-      diffs.push({ filePath: file.path, diff });
-      macro.addCommand(new EditFrontmatterCommand(app, file, before, after));
+      if (error) {
+        errors.push({ filePath: file.path, error });
+      } else if (newBody !== body) {
+        const newContent = frontmatter + newBody;
+        contentDiffs.push({
+          filePath: file.path,
+          replacements: replacementCount,
+        });
+        macro.addCommand(
+          new EditContentCommand(app, file, fullContent, newContent),
+        );
+      }
     }
   }
 
   return {
     macroCommand: macro,
     diffs,
+    contentDiffs,
     fileCount: files.length,
     errors,
   };
@@ -247,6 +334,7 @@ export async function executeReorder(
 ): Promise<ExecuteResult> {
   const macro = new MacroCommand();
   const diffs: FileDiff[] = [];
+  const contentDiffs: ContentDiff[] = [];
   const errors: Array<{ filePath: string; error: string }> = [];
 
   for (const file of files) {
@@ -279,6 +367,7 @@ export async function executeReorder(
   return {
     macroCommand: macro,
     diffs,
+    contentDiffs,
     fileCount: files.length,
     errors,
   };

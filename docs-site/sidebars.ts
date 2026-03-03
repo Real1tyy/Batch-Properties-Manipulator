@@ -18,6 +18,7 @@ const sidebars: SidebarsConfig = {
         "features/scope-and-filters",
         "features/property-analysis",
         "features/edit-properties",
+        "features/edit-content",
         "features/delete-files",
         "features/property-ordering",
         "features/preview-and-diff",

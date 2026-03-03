@@ -40,11 +40,22 @@ export const OrderResultSchema = ScopeResultSchema.extend({
   propertyOrder: z.array(z.string()),
 });
 
+export const ContentReplaceResultSchema = ScopeResultSchema.extend({
+  contentReplacements: z.array(
+    z.object({
+      find: z.string(),
+      replace: z.string(),
+      isRegex: z.boolean(),
+    }),
+  ),
+});
+
 // ── Inferred Types ───────────────────────────────────────────────────────
 
 export type FormFillerResult = z.infer<typeof FormFillerResultSchema>;
 export type ScopeResult = z.infer<typeof ScopeResultSchema>;
 export type OrderResult = z.infer<typeof OrderResultSchema>;
+export type ContentReplaceResult = z.infer<typeof ContentReplaceResultSchema>;
 
 // ── Other Types ──────────────────────────────────────────────────────────
 

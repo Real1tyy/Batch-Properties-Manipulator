@@ -8,7 +8,9 @@ All notable changes to Notes Manipulator will be documented here.
 
 ---
 
-## 0.3.0 - 2026-03-02
+## 0.3.0 - 2026-03-03
+
+- **Edit Content mode**: A new "Edit Content" tab in the batch operations modal lets you find and replace text across note bodies in bulk. Supports both plain text and regex replacements with capture groups. Fully undoable, with AI assistant and JSON fill support. Presets are stored separately per mode. [Learn more →](./features/edit-content)
 
 - **Value distribution**: Properties with varying values now show the most common value and its percentage instead of a plain "(varies)" label. Click the value to open a distribution modal with a paginated frequency table, a pie chart with bottom legend, and an expand button for a full-screen chart view. Configure the table page size in Settings → General. [Learn more →](./features/property-analysis)
 

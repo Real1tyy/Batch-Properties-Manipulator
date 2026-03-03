@@ -63,6 +63,11 @@ export class HistoryModal extends Modal {
         cls: "bpm-history-stats",
         text: `${run.reorderedFileCount} files reordered`,
       });
+    } else if (run.type === "contentReplace") {
+      info.createEl("div", {
+        cls: "bpm-history-stats",
+        text: `${run.contentDiffs.length} files modified`,
+      });
     } else {
       info.createEl("div", {
         cls: "bpm-history-stats",

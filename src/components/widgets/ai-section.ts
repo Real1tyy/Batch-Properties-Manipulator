@@ -1,19 +1,24 @@
 import { Platform } from "obsidian";
 import type { App } from "obsidian";
 import type { SettingsStore } from "../../core/settings-store";
+import type { ModalMode } from "../../types";
 import type {
   FormFillerResult,
   ScopeResult,
+  ContentReplaceResult,
   AIFillProgress,
 } from "../../core/ai";
 import {
   fillFormWithAI,
   fillScopeWithAI,
+  fillContentWithAI,
   AIFormFillerError,
 } from "../../core/ai";
 import { AI_DEFAULTS } from "../../constants";
 import type { AIProvider } from "../../constants";
 import { renderCollapsibleSection } from "./collapsible-section";
+
+export type AIResultType = "scope" | "form" | "contentReplace";
 
 export interface AISectionOptions {
   app: App;
@@ -21,15 +26,15 @@ export interface AISectionOptions {
   settingsStore: SettingsStore;
   aiPromptText: string;
   selectedPromptIds: Set<string>;
-  isScopeOnlyMode: boolean;
+  mode: ModalMode;
   folderPath: string;
   includeSubfolders: boolean;
   collapsedSections: Map<string, boolean>;
   onPromptTextChange: (text: string) => void;
   onSelectedPromptsChange: () => void;
   onResult: (
-    result: FormFillerResult | ScopeResult,
-    isScopeOnly: boolean,
+    result: FormFillerResult | ScopeResult | ContentReplaceResult,
+    resultType: AIResultType,
   ) => void;
   debouncedSnapshot: () => void;
 }
@@ -70,6 +75,10 @@ function resolveAIApiKey(
   return { apiKey, model: modelInfo.model, provider: modelInfo.provider };
 }
 
+function isScopeOnlyMode(mode: ModalMode): boolean {
+  return mode === "deleteFiles" || mode === "orderProperties";
+}
+
 export function renderAISection(options: AISectionOptions): void {
   const { container, settingsStore, collapsedSections } = options;
 
@@ -99,6 +108,30 @@ export function renderAISection(options: AISectionOptions): void {
   );
 }
 
+function getPlaceholder(mode: ModalMode): string {
+  if (isScopeOnlyMode(mode)) {
+    return 'e.g. "All files in Projects/ that have status: draft"';
+  }
+  if (mode === "editContent") {
+    return 'e.g. "Replace all TODO markers with DONE in my project notes"';
+  }
+  return 'e.g. "Set status to published for all files in Projects/ that have draft: true"';
+}
+
+function getButtonLabel(mode: ModalMode): string {
+  if (isScopeOnlyMode(mode)) return "Fill Filters";
+  if (mode === "editContent") return "Fill Replacements";
+  return "Fill Form";
+}
+
+function getSuccessMessage(mode: ModalMode): string {
+  if (isScopeOnlyMode(mode))
+    return "Filters filled successfully. Review the scope and filters below.";
+  if (mode === "editContent")
+    return "Replacements filled successfully. Review the fields below.";
+  return "Form filled successfully. Review the fields below.";
+}
+
 function renderAISectionBody(
   body: HTMLElement,
   resolved: { apiKey: string; model: string; provider: AIProvider },
@@ -109,7 +142,7 @@ function renderAISectionBody(
     settingsStore,
     aiPromptText,
     selectedPromptIds,
-    isScopeOnlyMode,
+    mode,
     folderPath,
     includeSubfolders,
     onPromptTextChange,
@@ -150,13 +183,9 @@ function renderAISectionBody(
 
   const inputRow = body.createDiv({ cls: "bpm-ai-input-row" });
 
-  const placeholder = isScopeOnlyMode
-    ? 'e.g. "All files in Projects/ that have status: draft"'
-    : 'e.g. "Set status to published for all files in Projects/ that have draft: true"';
-
   const textarea = inputRow.createEl("textarea", {
     cls: "bpm-ai-textarea",
-    placeholder,
+    placeholder: getPlaceholder(mode),
   });
   textarea.rows = 2;
   textarea.value = aiPromptText;
@@ -165,16 +194,16 @@ function renderAISectionBody(
     debouncedSnapshot();
   });
 
-  const btnLabel = isScopeOnlyMode ? "Fill Filters" : "Fill Form";
   const fillBtn = inputRow.createEl("button", {
-    text: btnLabel,
+    text: getButtonLabel(mode),
     cls: "bpm-btn bpm-btn-cta bpm-ai-fill-btn",
   });
 
   const statusEl = body.createDiv({ cls: "bpm-ai-status bpm-hidden" });
 
   const runAIFill = async () => {
-    if (!aiPromptText.trim()) {
+    const currentPrompt = textarea.value;
+    if (!currentPrompt.trim()) {
       statusEl.removeClass("bpm-hidden");
       statusEl.className = "bpm-ai-status bpm-ai-status-error";
       statusEl.setText("Please enter a description.");
@@ -201,25 +230,25 @@ function renderAISectionBody(
         apiKey: resolved.apiKey,
         model: resolved.model,
         provider: resolved.provider,
-        userPrompt: aiPromptText,
+        userPrompt: currentPrompt,
         currentFolderPath: folderPath,
         currentIncludeSubfolders: includeSubfolders,
         onProgress,
         customPrompts: selectedPrompts.length > 0 ? selectedPrompts : undefined,
       };
 
-      if (isScopeOnlyMode) {
+      if (isScopeOnlyMode(mode)) {
         const result = await fillScopeWithAI(aiOptions);
-        onResult(result, true);
+        onResult(result, "scope");
+      } else if (mode === "editContent") {
+        const result = await fillContentWithAI(aiOptions);
+        onResult(result, "contentReplace");
       } else {
         const result = await fillFormWithAI(aiOptions);
-        onResult(result, false);
+        onResult(result, "form");
       }
       statusEl.className = "bpm-ai-status bpm-ai-status-success";
-      const successMsg = isScopeOnlyMode
-        ? "Filters filled successfully. Review the scope and filters below."
-        : "Form filled successfully. Review the fields below.";
-      statusEl.setText(successMsg);
+      statusEl.setText(getSuccessMessage(mode));
     } catch (error) {
       statusEl.className = "bpm-ai-status bpm-ai-status-error";
       statusEl.setText(

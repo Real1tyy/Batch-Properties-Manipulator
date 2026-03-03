@@ -5,6 +5,7 @@ import type {
   PropertyAction,
   PropertySetAction,
   SetPairState,
+  ContentReplacePair,
   FileFilter,
 } from "../types";
 import type { CollectOptions } from "./executor";
@@ -16,6 +17,7 @@ export interface FormOperationState {
   filter: FileFilter;
   propertyActions: Map<string, PropertyAction>;
   setPairs: SetPairState[];
+  contentReplacePairs?: ContentReplacePair[];
 }
 
 export function buildCollectOptions(state: FormOperationState): CollectOptions {
@@ -110,6 +112,19 @@ export function buildOperations(state: FormOperationState): Operation[] {
       valueType: pair.valueType,
       listMode: pair.listMode,
     });
+  }
+
+  // 3. Content replacement operations
+  if (state.contentReplacePairs) {
+    for (const pair of state.contentReplacePairs) {
+      if (!pair.find.trim()) continue;
+      ops.push({
+        type: "contentReplace",
+        find: pair.find,
+        replace: pair.replace,
+        isRegex: pair.isRegex,
+      });
+    }
   }
 
   return ops;

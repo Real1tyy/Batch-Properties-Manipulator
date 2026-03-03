@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { SETTINGS_DEFAULTS } from "../constants";
 import { FileFilterSchema } from "./filter";
-import { PropertyActionSchema } from "./operations";
+import { ContentReplaceOpSchema, PropertyActionSchema } from "./operations";
 import { SetPairStateSchema } from "./form-state";
 
 export const CustomPromptSchema = z.object({
@@ -15,7 +15,7 @@ export type CustomPrompt = z.infer<typeof CustomPromptSchema>;
 export const BatchPresetSchema = z.object({
   id: z.string(),
   name: z.string(),
-  mode: z.enum(["properties", "deleteFiles", "orderProperties"]),
+  mode: z.enum(["properties", "deleteFiles", "orderProperties", "editContent"]),
   folderPath: z.string(),
   includeSubfolders: z.boolean(),
   filter: FileFilterSchema,
@@ -29,6 +29,11 @@ export const BatchPresetSchema = z.object({
     .optional(),
   setPairs: z.array(SetPairStateSchema).optional(),
   propertyOrder: z.array(z.string()).optional(),
+  contentReplacePairs: z
+    .array(
+      ContentReplaceOpSchema.pick({ find: true, replace: true, isRegex: true }),
+    )
+    .optional(),
   createdAt: z.number(),
   updatedAt: z.number().optional(),
 });
@@ -74,6 +79,7 @@ export const NotesManipulatorSettingsSchema = z.object({
   editPropertiesPresets: z.array(BatchPresetSchema).default([]),
   deleteFilesPresets: z.array(BatchPresetSchema).default([]),
   orderPropertiesPresets: z.array(BatchPresetSchema).default([]),
+  editContentPresets: z.array(BatchPresetSchema).default([]),
 });
 
 export type NotesManipulatorSettings = z.infer<

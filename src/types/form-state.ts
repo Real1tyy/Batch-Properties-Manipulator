@@ -3,10 +3,15 @@ import type { FileFilter } from "./filter";
 import {
   type PropertyAction,
   type PropertySetAction,
+  ContentReplaceOpSchema,
   ValueFieldsSchema,
 } from "./operations";
 
-export type ModalMode = "properties" | "deleteFiles" | "orderProperties";
+export type ModalMode =
+  | "properties"
+  | "deleteFiles"
+  | "orderProperties"
+  | "editContent";
 
 export const SetPairStateSchema = ValueFieldsSchema.extend({
   key: z.string(),
@@ -42,6 +47,18 @@ export function createDefaultSetAction(): PropertySetAction {
   };
 }
 
+export const ContentReplacePairSchema = ContentReplaceOpSchema.pick({
+  find: true,
+  replace: true,
+  isRegex: true,
+});
+
+export type ContentReplacePair = z.infer<typeof ContentReplacePairSchema>;
+
+export function createDefaultContentReplacePair(): ContentReplacePair {
+  return { find: "", replace: "", isRegex: false };
+}
+
 export interface MinimizedBatchModalState {
   mode: ModalMode;
   folderPath: string;
@@ -54,4 +71,7 @@ export interface MinimizedBatchModalState {
   }>;
   propertyActions?: Array<{ key: string; action: PropertyAction }>;
   setPairs: SetPairState[];
+  contentReplacePairs?: ContentReplacePair[];
+  aiPromptText?: string;
+  selectedPromptIds?: string[];
 }

@@ -34,13 +34,27 @@ export interface SetOp {
   listMode: ListMode;
 }
 
-export type Operation = DeleteOp | SetOp;
+export const ContentReplaceOpSchema = z.object({
+  type: z.literal("contentReplace"),
+  find: z.string(),
+  replace: z.string(),
+  isRegex: z.boolean(),
+});
+
+export type ContentReplaceOp = z.infer<typeof ContentReplaceOpSchema>;
+
+export type Operation = DeleteOp | SetOp | ContentReplaceOp;
 
 export type OperationScope = "folder" | "vault";
 
 export interface FileDiff {
   filePath: string;
   diff: FrontmatterDiff;
+}
+
+export interface ContentDiff {
+  filePath: string;
+  replacements: number;
 }
 
 export interface BaseRun {
@@ -69,7 +83,16 @@ export interface ReorderRun extends BaseRun {
   reorderedFileCount: number;
 }
 
-export type HistoryRun = OperationRun | FileDeleteRun | ReorderRun;
+export interface ContentReplaceRun extends BaseRun {
+  type: "contentReplace";
+  contentDiffs: ContentDiff[];
+}
+
+export type HistoryRun =
+  | OperationRun
+  | FileDeleteRun
+  | ReorderRun
+  | ContentReplaceRun;
 
 export const PropertyDeleteActionSchema = z.object({
   type: z.literal("delete"),

@@ -5,12 +5,15 @@ import type {
   FormFillerResult,
   ScopeResult,
   OrderResult,
+  ContentReplaceResult,
 } from "../../core/ai/types";
 import {
   FormFillerResultSchema,
   ScopeResultSchema,
   OrderResultSchema,
+  ContentReplaceResultSchema,
 } from "../../core/ai/types";
+import type { AIResultType } from "../widgets/ai-section";
 
 const FULL_TEMPLATE = JSON.stringify(
   {
@@ -42,6 +45,17 @@ const SCOPE_TEMPLATE = JSON.stringify(
   4,
 );
 
+const CONTENT_REPLACE_TEMPLATE = JSON.stringify(
+  {
+    filenameFilter: "",
+    frontmatterFilter: "",
+    contentFilter: "",
+    contentReplacements: [{ find: "", replace: "", isRegex: false }],
+  },
+  null,
+  4,
+);
+
 function buildOrderTemplate(propertyOrder: string[]): string {
   return JSON.stringify(
     {
@@ -55,12 +69,20 @@ function buildOrderTemplate(propertyOrder: string[]): string {
   );
 }
 
-type JSONFillResult = FormFillerResult | ScopeResult | OrderResult;
+type JSONFillResult =
+  | FormFillerResult
+  | ScopeResult
+  | OrderResult
+  | ContentReplaceResult;
 
 const MODE_LABELS: Record<ModalMode, { title: string; buttonLabel: string }> = {
   properties: { title: "Fill Form with JSON", buttonLabel: "Fill Form" },
   deleteFiles: { title: "Fill Filters with JSON", buttonLabel: "Fill Filters" },
   orderProperties: { title: "Fill Order with JSON", buttonLabel: "Fill Order" },
+  editContent: {
+    title: "Fill Replacements with JSON",
+    buttonLabel: "Fill Replacements",
+  },
 };
 
 export class JSONFillModal extends Modal {
@@ -68,7 +90,7 @@ export class JSONFillModal extends Modal {
   private folderPath: string;
   private includeSubfolders: boolean;
   private propertyOrder: string[];
-  private onResult: (result: JSONFillResult, isScopeOnly: boolean) => void;
+  private onResult: (result: JSONFillResult, resultType: AIResultType) => void;
 
   constructor(
     app: App,
@@ -76,7 +98,7 @@ export class JSONFillModal extends Modal {
     folderPath: string,
     includeSubfolders: boolean,
     propertyOrder: string[],
-    onResult: (result: JSONFillResult, isScopeOnly: boolean) => void,
+    onResult: (result: JSONFillResult, resultType: AIResultType) => void,
   ) {
     super(app);
     this.mode = mode;
@@ -132,6 +154,7 @@ export class JSONFillModal extends Modal {
     if (this.mode === "properties") return FULL_TEMPLATE;
     if (this.mode === "orderProperties")
       return buildOrderTemplate(this.propertyOrder);
+    if (this.mode === "editContent") return CONTENT_REPLACE_TEMPLATE;
     return SCOPE_TEMPLATE;
   }
 
@@ -165,7 +188,9 @@ export class JSONFillModal extends Modal {
         ? FormFillerResultSchema
         : this.mode === "orderProperties"
           ? OrderResultSchema
-          : ScopeResultSchema;
+          : this.mode === "editContent"
+            ? ContentReplaceResultSchema
+            : ScopeResultSchema;
 
     const result = schema.safeParse(payload);
 
@@ -176,8 +201,13 @@ export class JSONFillModal extends Modal {
       return;
     }
 
-    const isScopeOnly = this.mode === "deleteFiles";
-    this.onResult(result.data, isScopeOnly);
+    const resultType: AIResultType =
+      this.mode === "editContent"
+        ? "contentReplace"
+        : this.mode === "deleteFiles"
+          ? "scope"
+          : "form";
+    this.onResult(result.data, resultType);
     this.close();
   }
 
