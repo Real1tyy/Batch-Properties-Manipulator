@@ -161,17 +161,27 @@ export function renderAnalysisPanel(
     }
   };
 
-  if (!analysisResult) return { rerenderRows: renderRows };
-
-  const result = analysisResult;
+  if (!analysisResult && matchedFiles.length === 0)
+    return { rerenderRows: renderRows };
 
   const header = container.createDiv({ cls: "bpm-analysis-header" });
-  header.createSpan({
-    text: `${result.matchedFileCount} / ${result.scopeFileCount} files matched`,
-    cls: "bpm-analysis-count",
-  });
+  if (analysisResult) {
+    header.createSpan({
+      text: `${analysisResult.matchedFileCount} / ${analysisResult.scopeFileCount} files matched`,
+      cls: "bpm-analysis-count",
+    });
+  } else {
+    header.createSpan({
+      text: `${matchedFiles.length} files matched`,
+      cls: "bpm-analysis-count",
+    });
+  }
 
-  if (mode === "properties" || mode === "orderProperties") {
+  if (
+    mode === "properties" ||
+    mode === "orderProperties" ||
+    mode === "editContent"
+  ) {
     renderAnalysisFileList(
       container,
       matchedFiles,
@@ -181,10 +191,10 @@ export function renderAnalysisPanel(
       hoverParent,
     );
   }
-  if (mode !== "orderProperties") {
+  if (analysisResult && mode !== "orderProperties" && mode !== "editContent") {
     renderAnalysisProperties(
       container,
-      result,
+      analysisResult,
       mode,
       collapsedSections,
       (el) => {
